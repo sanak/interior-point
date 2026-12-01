@@ -223,8 +223,8 @@ the latter.
 
 The concept-by-concept mapping this rule produces — `Coordinate`, `Envelope`,
 `LinearRing.getEnvelopeInternal()`, `Geometry.isEmpty()`, `Geometry.getDimension()`,
-`Assert.isTrue()`, `Orientation.isCCW()`/`index()`, and the rest — is `CLAUDE.md`'s
-[Type Mapping table](../CLAUDE.md#type-mapping-jts--ts--rust). It is not reproduced here:
+`Assert.isTrue()`, `Orientation.isCCW()`/`index()`, and the rest — is the
+[adapter boundary table](architecture.md#adapter-boundary) in `architecture.md`. It is not reproduced here:
 this section states the rule the mapping follows, so the mapping itself has one home and
 cannot drift against a second copy.
 
@@ -347,8 +347,8 @@ port-test-file, as every other ported test follows; what departs is the director
 rather than `rs/core/tests/` — and that is recorded with `@jts-deviate`.
 
 The Rust world test follows the same rule for the same underlying reason: the point-in-polygon
-locator stack it asserts containment through is also `#[cfg(test)]`-only (see `CLAUDE.md`'s
-Supporting Ports section), so `rs/core/tests/` cannot reach it either. It lives instead at
+locator stack it asserts containment through is `pub(crate)` (see `architecture.md`'s
+Supporting ports section), so `rs/core/tests/` cannot reach it either. It lives instead at
 `rs/core/src/test/algorithm/interior_point_world_test.rs` as a `#[cfg(test)] mod`, recorded
 with `@jts-deviate`.
 

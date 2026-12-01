@@ -2,7 +2,7 @@
 // Regenerates the Open Graph images from the real pages, in dark mode, at 1200x630.
 //
 // Unlike every other script in this directory this one is not a CI guard: it needs a browser and a
-// network, so it is run by hand and its output is committed. See CLAUDE.md.
+// network, so it is run by hand and its output is committed. See AGENTS.md.
 
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";

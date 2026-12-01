@@ -32,7 +32,7 @@ jobs:
       - run: cd rs && cargo build --release -p interior-point-wasm --target wasm32-unknown-unknown
       - run: cd examples/benchmark/geo-wasm && cargo fmt --check
       - run: cd examples/benchmark/geo-wasm && cargo clippy --all-targets -- -D warnings
-      # The command CLAUDE.md documents, on wasm-pack's default bundler target.
+      # The command AGENTS.md documents, on wasm-pack's default bundler target.
       - run: cd rs/wasm && wasm-pack build
       - run: cd rs/wasm && wasm-pack build --target nodejs --out-dir pkg-node
       # The nodejs target emits CommonJS, so this is a .cjs file and uses require.

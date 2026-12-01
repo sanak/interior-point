@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { copyAssets, isExcluded, removeNonDeckPages } from "../slides-assets.mjs";
+import { copyAssets, isExcluded } from "../slides-assets.mjs";
 
 const roots = [];
 
@@ -23,43 +23,6 @@ function makeSourceTree() {
 
 after(() => {
   for (const root of roots) rmSync(root, { recursive: true, force: true });
-});
-
-describe("removeNonDeckPages", () => {
-  /** Builds what Marp leaves behind: one deck page, and one page from Markdown that is not a deck. */
-  function makeOutputTree() {
-    const root = mkdtempSync(join(tmpdir(), "slides-pages-"));
-    roots.push(root);
-    const output = join(root, "dist");
-    mkdirSync(join(output, "event"), { recursive: true });
-    writeFileSync(join(output, "event", "index.html"), "<deck/>");
-    writeFileSync(join(output, "CLAUDE.html"), "<guidance/>");
-    return output;
-  }
-
-  it("removes a page Marp emitted outside a deck directory", () => {
-    const output = makeOutputTree();
-    assert.equal(removeNonDeckPages({ outputDir: output }), 1);
-    assert.deepEqual(readdirSync(output), ["event"]);
-  });
-
-  it("keeps the deck pages one directory down", () => {
-    const output = makeOutputTree();
-    removeNonDeckPages({ outputDir: output });
-    assert.deepEqual(readdirSync(join(output, "event")), ["index.html"]);
-  });
-
-  it("leaves a top-level file that is not a page", () => {
-    const output = makeOutputTree();
-    writeFileSync(join(output, ".nojekyll"), "");
-    removeNonDeckPages({ outputDir: output });
-    assert.deepEqual(readdirSync(output).sort(), [".nojekyll", "event"]);
-  });
-
-  it("is a no-op when the output directory is absent", () => {
-    const output = makeOutputTree();
-    assert.equal(removeNonDeckPages({ outputDir: join(output, "absent") }), 0);
-  });
 });
 
 describe("isExcluded", () => {

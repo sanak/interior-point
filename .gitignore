@@ -39,15 +39,11 @@ docs/.vitepress/cache/
 js/LICENSE
 js/LICENSE_EDLv1.txt
 
-# Claude
+# Local agent settings
 .claude/
-!.claude/skills/
 tmp/
 .playwright-mcp/
 
-# superpowers scratch workspace — machine-local, never committed
-docs/superpowers/
-.superpowers/
 .worktrees/
 
 # Benchmark example: vendored third-party bundles and CityGML intermediates
