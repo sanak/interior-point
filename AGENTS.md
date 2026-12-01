@@ -57,9 +57,6 @@ WASM: `rustup target add wasm32-unknown-unknown && cd rs/wasm && wasm-pack build
   Inside a `::: code-group`, give each block a tab title (` ```typescript [TypeScript] `) or VitePress
   drops it. `docs/slides/` and `rs/core/README.md` (already a doctest) are exempt.
 
-- `node scripts/jts-citations.mjs` — rejects comments citing documents outside the repository.
-- `node scripts/api-parity.mjs` — checks `scripts/api-surface.json` against the three entry points.
-
 ## Rules
 
 - **Upstream sync**: follow [`docs/upstream-sync.md`](docs/upstream-sync.md). Tag ported code with
@@ -69,7 +66,8 @@ WASM: `rustup target add wasm32-unknown-unknown && cd rs/wasm && wasm-pack build
   ESLint bans importing `Position` anywhere else in `js/src`.
 - **Two ports, one behaviour**: a change to `js/src` needs its counterpart in `rs/core/src`, and the
   two CLIs must produce byte-identical output.
-- **Public surface**: `interiorPoint`, `verifyInteriorPoint`, `Verification`,
+- **Public surface** (kept identical across `js/src/index.ts`, `rs/core/src/lib.rs` and
+  `rs/wasm/src/lib.rs`, minus the types WASM has no use for): `interiorPoint`, `verifyInteriorPoint`, `Verification`,
   `centroidFirstInteriorPoint` and the `Coordinate` type (TS) / their snake_case equivalents (Rust).
   Everything else stays internal (`pub(crate)` in Rust).
 - **Tests**: port the JTS test first, then implement. The JS runner is `node:test` with the glob

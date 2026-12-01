@@ -101,24 +101,10 @@ its first parameter type. `DD.java` breaks that assumption three times:
 | `DD#init(double,double)`         | `initDouble`              | **`init(double)`**         | `initDoubleDouble`         |
 
 Whether the short form is safe is decided from the **whole overload set**, not per member, so every
-member of a set agrees on the form. Every name in the resulting-names table is unchanged by this
-extension: all five original overload sets differ in their first parameter type
-(`Envelope`/`Coordinate`, `Geometry`/`Coordinate[]` twice, `Geometry`/`Coordinate`,
-`Geometry`/`Polygon`), verified by regenerating `scaffold --lang ts` and `--lang rs` for those five
-files and diffing byte-for-byte against the pre-change output.
-
-Two further corrections the extension exposed, both in `scripts/jts-scaffold.mjs`:
-
-- **Constructors cannot be suffixed at all.** `DD.java` declares five `DD` constructors, one of
-  them nullary, and the overload-suffix rule has no first parameter type to append for `DD()`.
-  Since both emitters name constructors structurally, they are excluded from the rule rather than
-  given an artificial suffix. The overload-suffix rule's nullary case still throws loudly for a
-  genuine _method_ overload set, so the rule's limit stays visible rather than silently colliding.
-- **`toSnake` collapsed internal acronyms.** `isCCWCoordinates` became `is_ccwcoordinates`, because
-  the conversion only split lower→upper boundaries. A run of capitals followed by a capitalised
-  word now splits between them (`is_ccw_coordinates`, `cg_algorithms_dd`), while a trailing acronym
-  stays whole (`selfMultiplyDD` → `self_multiply_dd`). Without this, the unchanged-name rule's
-  "mechanical case conversion" could not produce the Rust names this document specifies.
+member of a set agrees on the form. Constructors are excluded from the rule, since both languages
+name them structurally. Snake-case conversion splits a run of capitals from a following capitalised
+word (`isCCWCoordinates` → `is_ccw_coordinates`) but keeps a trailing acronym whole
+(`selfMultiplyDD` → `self_multiply_dd`).
 
 **Type-safe overloading was considered and rejected.** The overload-suffix rule's suffixes are not
 a workaround for missing type safety — they are already fully type-checked, since each suffixed

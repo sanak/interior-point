@@ -7,7 +7,6 @@ import { REPO_ROOT, javaFiles, readPin, sha256, writePin } from "./jts-pin.mjs";
 import { findEnclosingMember, scanJavaDir } from "./jts-java-scan.mjs";
 import { parseAnchorTarget, runAnchors, scanPortAnchors } from "./jts-anchors.mjs";
 import { checkDrift, fetchAllUpstream, unifiedDiff } from "./jts-upstream.mjs";
-import { scaffold } from "./jts-scaffold.mjs";
 
 export const USAGE = `Usage: node scripts/jts-sync.mjs <subcommand> [options]
 
@@ -17,8 +16,6 @@ Subcommands:
   pull --ref <tag|sha>           Overwrite vendored files from upstream and update pin.json
   anchors                        Check @jts anchor integrity in both directions
   locate <path>:<line>           Print the ported counterpart of a Java line
-  scaffold --lang ts|rs [--file <Name.java>]
-                                 Emit anchored, empty-bodied skeletons from the vendored Java
 
 Exit codes: 0 clean, 1 findings, 2 operational failure`;
 
@@ -146,17 +143,6 @@ function cmdLocate(rest, io) {
   return 0;
 }
 
-function cmdScaffold(rest, io) {
-  const { values } = parseArgs({
-    args: rest,
-    options: { lang: { type: "string" }, file: { type: "string" } },
-    strict: true,
-  });
-  if (values.lang !== "ts" && values.lang !== "rs") throw new Error("--lang must be ts or rs");
-  io.out(scaffold(REPO_ROOT, values.lang, values.file));
-  return 0;
-}
-
 export async function main(argv, io = {}) {
   const out = io.out ?? ((s) => console.log(s));
   const err = io.err ?? ((s) => console.error(s));
@@ -179,8 +165,6 @@ export async function main(argv, io = {}) {
         return await cmdPull(rest, { out, err, fetchImpl: io.fetchImpl });
       case "locate":
         return cmdLocate(rest, { out, err });
-      case "scaffold":
-        return cmdScaffold(rest, { out, err });
       case "anchors":
         if (rest.length > 0) {
           err("jts-sync: anchors takes no arguments");
