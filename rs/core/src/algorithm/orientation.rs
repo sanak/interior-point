@@ -1,21 +1,13 @@
 //! Functions to compute the orientation of basic geometric structures
 //! including point triplets (triangles) and rings.
 //!
-//! Only the subset reachable from `Centroid.addShell` is ported; see
-//! `portedMembers` for `upstream/jts/main/algorithm/Orientation.java` in
-//! `upstream/jts/pin.json`.
-//!
 //! @jts Orientation
 
 use geo_types::Coord;
 
 use crate::algorithm::cg_algorithms_dd::orientation_index_coordinate;
 
-// `CLOCKWISE` completes the ported constant set and is the one truly uncalled
-// member of it: nothing in the ported subset turns right. It is an anchored
-// member of `Orientation`, so a faithful port keeps it; the allow is on the
-// constant rather than the file so that any genuinely dead code added later is
-// still caught.
+// Unused in the ported subset, but kept so the JTS constant set is complete.
 /// A value that indicates an orientation of clockwise, or a right turn.
 ///
 /// @jts Orientation#CLOCKWISE
@@ -29,15 +21,12 @@ pub(crate) const COUNTERCLOCKWISE: i32 = 1;
 
 /// A value that indicates an orientation of collinear, or no turn.
 ///
-/// `RayCrossingCounter::count_segment` compares against it.
-///
 /// @jts Orientation#COLLINEAR
 pub(crate) const COLLINEAR: i32 = 0;
 
 /// A value that indicates an orientation of clockwise, or a right turn.
 ///
-/// JTS's alias for [`CLOCKWISE`]. Nothing in the ported subset reads it; it is
-/// here so the ported constant set is complete.
+/// JTS's alias for [`CLOCKWISE`].
 ///
 /// @jts Orientation#RIGHT
 #[allow(dead_code)]
@@ -45,16 +34,14 @@ pub(crate) const RIGHT: i32 = CLOCKWISE;
 
 /// A value that indicates an orientation of counterclockwise, or a left turn.
 ///
-/// JTS's alias for [`COUNTERCLOCKWISE`]. `RayCrossingCounter::count_segment`
-/// reads it.
+/// JTS's alias for [`COUNTERCLOCKWISE`].
 ///
 /// @jts Orientation#LEFT
 pub(crate) const LEFT: i32 = COUNTERCLOCKWISE;
 
 /// A value that indicates an orientation of collinear, or no turn.
 ///
-/// JTS's alias for [`COLLINEAR`]. Nothing in the ported subset reads it; it is
-/// here so the ported constant set is complete.
+/// JTS's alias for [`COLLINEAR`].
 ///
 /// @jts Orientation#STRAIGHT
 #[allow(dead_code)]
@@ -91,10 +78,7 @@ pub(crate) fn is_ccw_coordinates(ring: &[Coord<f64>]) -> bool {
 /// @jts-adapter CoordinateSequence — the ports have no sequence abstraction, so
 ///   both overloads take the same slice and the array overload's
 ///   CoordinateArraySequence wrap is a no-op.
-// The exact coordinate comparisons below are Java's `Coordinate.equals2D` and the
-// ordinate equality in the falling-segment scan. The algorithm's correctness
-// depends on exact vertex identity, so an epsilon must never be substituted —
-// if `clippy::float_cmp` is ever enabled, allow it here rather than loosening it.
+// Exact float comparisons mirror Java's `equals2D`; never substitute an epsilon.
 pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
     // # of points without closing endpoint
     let n_pts = ring.len() - 1;
@@ -126,8 +110,7 @@ pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
     }
 
     // Find the next lower point after the high point (e.g. a falling segment).
-    // This must exist since ring is not flat. Java spells this as a do/while;
-    // Rust has no direct equivalent, so the condition is negated and broken out.
+    // This must exist since ring is not flat. (Java's do/while, condition negated.)
     let mut i_down_low = i_up_hi;
     loop {
         i_down_low = (i_down_low + 1) % n_pts;
@@ -157,10 +140,7 @@ pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
         // case where the input slice has fewer than 4 elements), or it contains
         // coincident line segments.
         //
-        // The `None` arm is an addition: Java reaches this branch only when
-        // i_up_hi != 0, which implies up_low_pt was assigned, but the compiler
-        // cannot see that. Returning false is what the A-B-A case returns anyway,
-        // so no observable behaviour changes.
+        // The `None` arm only satisfies the compiler; it returns what A-B-A returns.
         let Some(up_low_pt) = up_low_pt else {
             return false;
         };

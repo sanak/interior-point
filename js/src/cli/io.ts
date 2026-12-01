@@ -42,11 +42,9 @@ const GEOMETRY_TYPES = new Set([
 ]);
 
 /**
- * Reads and parses the input. The argument is classified as a GeoJSON literal
- * (leading `{`), an existing file's path, or a WKT literal, in that order; a
- * file's contents are then classified by the same first-character rule. A path
- * that does not exist therefore fails as WKT, which is the diagnostic the
- * caller reports.
+ * A leading `{` marks a GeoJSON literal, an existing path marks a file, and
+ * anything else is a WKT literal. A file's contents are classified by the same
+ * rule.
  */
 export function readInput(inputArg: string | undefined, readStdin: () => string): Input {
   return parseInput(resolveText(inputArg, readStdin));
@@ -105,10 +103,8 @@ function typeMember(value: unknown): unknown {
 }
 
 /**
- * Splits a Feature into its geometry and everything worth carrying to the
- * output. `properties`, `id`, and foreign members survive; `bbox` is dropped
- * deliberately — it described the input geometry, and carrying it past the
- * substitution would wrap a continent-sized box around a single point.
+ * Splits a Feature into its geometry and the members carried to the output.
+ * `bbox` is dropped: it described the input geometry, not the point.
  */
 function featureRecord(feature: unknown): InputRecord {
   if (typeMember(feature) !== "Feature") {
@@ -135,9 +131,8 @@ export interface OutputRecord {
 }
 
 /**
- * Serialises the computed points back into the envelope the input arrived in.
- * GeoJSON output preserves the envelope; WKT output ignores it and emits one
- * newline-terminated line per record, with zero records yielding an empty string.
+ * GeoJSON output preserves the envelope the input arrived in; WKT output
+ * ignores the envelope and emits one line per record.
  */
 export function serialize(kind: InputKind, records: OutputRecord[], format: OutputFormat): string {
   if (format === "wkt") {
@@ -153,7 +148,6 @@ export function serialize(kind: InputKind, records: OutputRecord[], format: Outp
   }
 }
 
-/** Writes to `outputPath` when given, otherwise through the caller's sink. */
 export function writeOutput(text: string, outputPath: string | undefined, out: Sink): void {
   if (outputPath === undefined) {
     out(text);
@@ -170,10 +164,7 @@ function toFeature(record: OutputRecord): Record<string, unknown> {
   return { type: "Feature", ...(record.meta ?? {}), geometry: pointGeometry(record.point) };
 }
 
-/**
- * An empty result goes through the same call as every other point: GeoJSON can
- * hold a Point with no coordinates, and betterknown renders it as POINT EMPTY.
- */
+/** betterknown renders a Point with no coordinates as POINT EMPTY. */
 function pointToWkt(point: Coordinate | null): string {
   return geoJSONToWkt({ type: "Point", coordinates: point ?? [] });
 }

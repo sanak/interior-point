@@ -1,10 +1,6 @@
 /**
  * Constants representing the different topological locations which can occur in
- * a geometry. JTS also uses them as DE-9IM row and column indices; the ported
- * subset needs only the three below.
- *
- * `NONE` and `toLocationSymbol` are not ported — nothing in the
- * point-in-polygon stack reaches either.
+ * a geometry. `NONE` and `toLocationSymbol` are not ported.
  *
  * @jts Location
  */

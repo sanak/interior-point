@@ -1,13 +1,10 @@
 //! Verifies a computed interior point against the geometry it came from.
 //!
-//! `interior_point` claims its result lies on or in its input, and nothing else
-//! in this crate lets a caller confirm that. This module answers it for one
-//! result, through the point-in-polygon locator — an independent code path that
-//! shares nothing with the scanline that produced the point.
+//! Areal geometries go through the point-in-polygon locator, a code path
+//! independent of the scanline. Dimensions 0 and 1 have no interior, so the point
+//! must equal one of their coordinates instead.
 //!
-//! This is not a geometry-validity check. An input whose rings self-intersect or
-//! whose hole lies outside its shell can still yield a point that verifies; the
-//! two properties are unrelated and neither substitutes for the other.
+//! This is not OGC geometry validity; neither property implies the other.
 //!
 //! @jts-adapter InteriorPoint — an original surface with no JTS counterpart:
 //!   JTS ships no result-verification API, and nothing here is ported.
@@ -23,12 +20,9 @@ use crate::geometry_adapter::coordinates_at_dimension;
 
 /// Where a computed interior point sits relative to its geometry.
 ///
-/// `Interior` and `OnGeometry` are both passes and are not the same fact:
-/// an areal point that lands exactly on the boundary is what
-/// `InteriorPoint`'s own contract falls back to when an exact interior point
-/// cannot be calculated. `Unverifiable` is the absence of an answer rather than
-/// a failed one, which is why the command line treats `OffGeometry` alone as a
-/// failure.
+/// `Interior` and `OnGeometry` are both passes; a boundary point is the
+/// algorithm's fallback when no exact interior point can be calculated.
+/// `Unverifiable` is the absence of an answer, so `OffGeometry` alone is a failure.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Verification {
     /// The point lies in the interior of an areal geometry.
@@ -42,10 +36,7 @@ pub enum Verification {
     Unverifiable,
 }
 
-/// The four spellings are what reach a caller's output, so they are fixed here
-/// rather than derived from the variant names: the TypeScript port prints the
-/// same four strings, and the two command lines are held to byte-for-byte
-/// agreement.
+/// The strings the CLI prints, matching the TypeScript port's enum values.
 impl fmt::Display for Verification {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
@@ -59,16 +50,9 @@ impl fmt::Display for Verification {
 
 /// Reports where `point` sits relative to `geometry`.
 ///
-/// Both arguments are optional because both callers already hold optionals:
-/// `interior_point` returns `None` for an empty input, and a GeoJSON Feature may
-/// carry a null geometry. Either `None` is `Unverifiable`.
-///
-/// Dispatch is on `dimension_non_empty`, the same function `interior_point`
-/// dispatches on, and not on the adapter's `dimension`. The two disagree when a
-/// collection holds an empty element of higher dimension than its non-empty
-/// ones — `GEOMETRYCOLLECTION (POINT (5 5), LINESTRING EMPTY)` is dimension 1
-/// and non-empty dimension 0 — and following `dimension` there would contradict
-/// the point that was actually computed.
+/// A `None` on either side is `Unverifiable`. Dispatch is on
+/// `dimension_non_empty`, as in `interior_point`, not on `dimension`: they differ
+/// when a collection holds an empty element of higher dimension.
 pub fn verify_interior_point(
     point: Option<Coord<f64>>,
     geometry: Option<&Geometry<f64>>,
@@ -90,13 +74,7 @@ pub fn verify_interior_point(
         }
         return Verification::OffGeometry;
     }
-    // Dimension 0 and 1 have no interior for the locator to find: a ray cast at
-    // a LineString's own vertex still counts zero crossings. What the algorithm
-    // guarantees there is that the point is one of the coordinates of the
-    // non-empty elements of that dimension, compared ordinate by ordinate.
-    // `interior_point_line` and `interior_point_point` both copy the coordinate
-    // they choose, so identity comparison would never hold; the exact ordinate
-    // comparison is the intended one and must not be loosened to an epsilon.
+    // Exact comparison, never an epsilon. x/y only, since `Coord` has no Z.
     if coordinates_at_dimension(geometry, dim)
         .iter()
         .any(|c| c.x == point.x && c.y == point.y)
@@ -181,12 +159,8 @@ mod tests {
         assert_eq!(verify_computed(&collection), Verification::OnGeometry);
     }
 
-    /// The dispatch is on the non-empty dimension, not the adapter's dimension.
-    /// This collection is dimension 1 and non-empty dimension 0, so the point
-    /// comes from the Point and the vertex comparison must run against the
-    /// dimension 0 elements. Dispatching on the plain dimension would look for
-    /// vertices in the empty LineString and answer off-geometry for a correct
-    /// point.
+    /// Dimension 1 but non-empty dimension 0: the vertex comparison must run
+    /// against the Point, not the empty LineString.
     #[test]
     fn follows_the_non_empty_dimension_for_a_collection_holding_an_empty_line() {
         let collection = Geometry::GeometryCollection(GeometryCollection(vec![
@@ -197,9 +171,7 @@ mod tests {
         assert_eq!(verify_computed(&collection), Verification::OnGeometry);
     }
 
-    /// The algorithm never produces one, so the only way here is a fabricated
-    /// point — which is why the point is a parameter rather than something this
-    /// function recomputes.
+    /// The algorithm never produces one, so the point is fabricated.
     #[test]
     fn reports_off_geometry_for_a_fabricated_point_outside_an_areal_geometry() {
         let square = polygon(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)]);

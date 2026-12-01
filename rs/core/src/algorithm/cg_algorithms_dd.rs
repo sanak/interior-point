@@ -1,10 +1,6 @@
 //! Implements various fundamental Computational Geometric algorithms using
 //! [`DD`] arithmetic.
 //!
-//! Only the subset reachable from [`crate::algorithm::orientation::is_ccw_coordinates`] is
-//! ported; see `portedMembers` for `upstream/jts/main/algorithm/CGAlgorithmsDD.java`
-//! in `upstream/jts/pin.json`.
-//!
 //! @jts CGAlgorithmsDD
 
 use geo_types::Coord;
@@ -154,13 +150,8 @@ mod tests {
         [2, 1, 0],
     ];
 
-    /// Produced by running CGAlgorithmsDD.orientationIndex from
-    /// jts-core-1.19.0.jar under Java 17 — the same 54 values the TypeScript
-    /// test asserts. Regenerate with the reference jar if the pin moves.
-    ///
-    /// Rows 7 and 8 are all zeros: those are JTS's testBadCCW7 and testBadCCW7_2,
-    /// where the DD chain reports the three points as exactly collinear in every
-    /// permutation.
+    /// Real JTS's CGAlgorithmsDD.orientationIndex output; regenerate if the pin moves.
+    /// Rows 7 and 8 (JTS's testBadCCW7 and testBadCCW7_2) are exactly collinear.
     const JTS_EXPECTED: [i32; 54] = [
         -1, 1, 1, -1, -1, 1, //
         1, -1, -1, 1, 1, -1, //

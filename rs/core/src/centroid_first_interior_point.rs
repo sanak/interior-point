@@ -1,17 +1,10 @@
 //! A centroid-first variant of `interior_point`. For an areal geometry it
-//! returns the centroid whenever the centroid lies strictly inside that
-//! geometry, and otherwise returns exactly what `interior_point` returns.
-//! Dimensions 0 and 1 are handed straight to `interior_point`.
+//! returns the centroid when the centroid lies strictly inside (INTERIOR, not
+//! BOUNDARY), and otherwise exactly what `interior_point` returns. Dimensions 0
+//! and 1 are handed straight to `interior_point`.
 //!
-//! The centroid is preferred because it is a stable, purely arithmetic function
-//! of the input: two implementations that agree on the arithmetic agree on the
-//! point. The scanline fallback is not — it depends on the scan line chosen and
-//! on the widest interval found along it — so it is worth reaching for only when
-//! the centroid is not inside the geometry, which for a convex shape is never.
-//!
-//! Acceptance is INTERIOR alone. A centroid that lands exactly on the boundary
-//! is rejected, which keeps this function from ever returning a point the
-//! geometry only touches.
+//! The centroid is preferred because it is a purely arithmetic function of the
+//! input, while the scanline result depends on the scan line chosen.
 //!
 //! @jts-adapter InteriorPoint — an original surface with no JTS counterpart:
 //!   JTS has no centroid-first entry point, and nothing here is ported. Every
@@ -28,20 +21,10 @@ use crate::geometry_adapter::is_geometry_empty;
 /// Computes a representative point of a geometry, preferring its centroid.
 ///
 /// Returns the centroid when it lies inside `geom`, otherwise whatever
-/// `interior_point` returns, or `None` if the input is empty. The signature is
-/// `interior_point`'s, so a caller swaps one call for the other. Which of the
-/// two branches produced the point is not reported: a caller that needs to know
-/// can compare the result against a centroid it computes itself.
-///
-/// Dimensions other than 2 delegate without computing a centroid at all. The
-/// check could not pass there — the locator answers EXTERIOR for every point
-/// against a puntal or lineal geometry, including that geometry's own vertices —
-/// so computing a centroid only to discard it would be pure waste.
-///
-/// The predicate calls the locator directly rather than going through
-/// `verify_interior_point`: at dimension 2 that function is this same locator
-/// call plus a mapping onto its outcome enum, and it would also accept a point
-/// on the boundary, which this function does not.
+/// `interior_point` returns, or `None` if the input is empty. Same signature as
+/// `interior_point`. Which branch produced the point is not reported. Below
+/// dimension 2 no centroid is computed, since the locator answers EXTERIOR for
+/// every point against a puntal or lineal geometry.
 pub fn centroid_first_interior_point(geom: &Geometry<f64>) -> Option<Coord<f64>> {
     if is_geometry_empty(geom) {
         return None;
@@ -161,13 +144,11 @@ mod tests {
         assert_eq!(locate(centroid, &geom), INTERIOR);
         assert_eq!(centroid, coord(3.333333333333333, 3.333333333333333));
         assert_eq!(centroid_first_interior_point(&geom), Some(centroid));
-        // And the point it did not return, so the two branches are visibly
-        // different on this input.
+        // The point it did not return.
         assert_eq!(interior_point(&geom), Some(coord(2.5, 5.0)));
     }
 
-    /// The one shape where both branches agree. It is here so that a reader
-    /// does not mistake agreement for the centroid branch never firing.
+    /// The one shape where both branches agree.
     #[test]
     fn returns_the_centroid_for_a_square_where_both_branches_agree() {
         let geom = square();
@@ -250,9 +231,7 @@ mod tests {
         assert_eq!(centroid_first_interior_point(&geom), Some(coord(0.0, 0.0)));
     }
 
-    /// Acceptance is INTERIOR alone. This centroid sits exactly on the
-    /// degenerate ring, which the locator answers BOUNDARY for, and a boundary
-    /// point is not accepted.
+    /// This centroid is on the degenerate ring (BOUNDARY), so it is rejected.
     #[test]
     fn rejects_a_centroid_that_lands_on_the_boundary() {
         let geom = collinear_ring();
@@ -292,8 +271,7 @@ mod tests {
     }
 
     /// The locator answers EXTERIOR for a lineal geometry's own vertices, so
-    /// the dimension branch is not merely an optimisation of a check that would
-    /// otherwise pass — the check could never pass there.
+    /// the check could never pass there.
     #[test]
     fn a_lineal_centroid_would_have_been_rejected_anyway() {
         let geom = line();
@@ -329,8 +307,7 @@ mod tests {
         }
     }
 
-    /// The result is one of exactly two points on every input, which is the
-    /// whole contract restated as a property.
+    /// The result is always one of exactly two points.
     #[test]
     fn always_returns_either_the_centroid_or_the_algorithms_own_point() {
         for geom in [

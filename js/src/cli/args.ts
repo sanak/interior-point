@@ -12,11 +12,7 @@ export class UsageError extends Error {}
 
 export type OutputFormat = "geojson" | "wkt";
 
-/**
- * Field order is the surface order: what the input is, what comes out of it,
- * then the flags that change or describe the run, with `--quiet` and `--help`
- * last because they answer whether there is any output at all.
- */
+/** Field order matches the `--help` order. */
 export interface CliOptions {
   input: string | undefined;
   format: OutputFormat;
@@ -54,8 +50,7 @@ export function parseCliArgs(argv: string[]): CliOptions {
   };
 }
 
-// A wrapper rather than an inline try: it keeps `parseArgs`'s inferred
-// `values` type while rethrowing its errors as UsageError.
+// Keeps `parseArgs`'s inferred `values` type while rethrowing as UsageError.
 function parsedArgs(argv: string[]) {
   try {
     return parseArgs({

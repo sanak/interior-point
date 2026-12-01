@@ -1,14 +1,8 @@
 //! Implements extended-precision floating-point numbers which maintain 106 bits
 //! (approximately 30 decimal digits) of precision.
 //!
-//! Only the subset reachable from [`crate::algorithm::cg_algorithms_dd::orientation_index_double`]
-//! is ported; see `portedMembers` for `upstream/jts/main/math/DD.java` in `upstream/jts/pin.json`.
-//!
-//! Every method body below is a literal transcription of the vendored Java. The
-//! operation order is the algorithm: Dekker's splitting constant and Knuth's
-//! two-sum rely on IEEE 754 binary64 round-to-nearest-even and on `a * b + c`
-//! never contracting into a fused multiply-add, which Rust only emits for an
-//! explicit [`f64::mul_add`]. Do not reorder or factor out subexpressions.
+//! Method bodies transcribe the Java literally: the error-free transformations depend on
+//! the exact operation order and on no fused multiply-add, so do not reorder or refactor.
 
 /// @jts DD
 #[derive(Clone, Copy, Debug)]
@@ -55,9 +49,7 @@ impl DD {
 
     /// Adds the argument to the value of `self`.
     ///
-    /// Java's `H`, `S`, `T` and `C` become `big_h`, `big_s`, `big_t` and `big_c`: the
-    /// unchanged-name rule's mechanical case conversion, since rustfmt and clippy reject
-    /// single uppercase locals.
+    /// Java's `H`, `S`, `T` and `C` become `big_h` etc. (unchanged-name rule, snake case).
     ///
     /// @jts DD#selfAdd(double)
     pub(crate) fn self_add_double(&mut self, y: f64) -> &mut DD {
@@ -97,11 +89,7 @@ impl DD {
     ///
     /// @jts DD#selfSubtract(DD)
     /// @jts-deviate Java guards with `if (isNaN()) return this;` before delegating.
-    ///   `isNaN()` is outside the ported subset, and the guard cannot change any
-    ///   observable result here: within this subset a NaN `hi` always comes with a
-    ///   NaN `lo` (`init` zeroes `lo`, and every `self_add`/`self_multiply` step
-    ///   propagates NaN into both components), so both paths leave `signum()`
-    ///   returning 0 — which is also what Java's `signum()` documents for NaN.
+    ///   It is unobservable here: NaN reaches both components, so `signum()` returns 0 either way.
     pub(crate) fn self_subtract_dd(&mut self, y: DD) -> &mut DD {
         self.self_add_double_double(-y.hi, -y.lo)
     }
@@ -184,8 +172,7 @@ mod tests {
     fn keeps_the_sign_of_a_determinant_that_cancels_in_plain_f64() {
         // With e = 2^-52 every input is exactly representable and the true
         // determinant is (1+e)^2 - (1+2e) = e^2 = 2^-104: positive, but far below
-        // the ulp of the products, so plain f64 rounds it away. Real JTS DD
-        // reports 1 here (verified against jts-core-1.19.0.jar).
+        // the ulp of the products, so plain f64 rounds it away. Real JTS DD reports 1.
         let e = f64::powi(2.0, -52);
         let (ax, ay, bx, by) = (1.0 + e, 1.0, 1.0 + 2.0 * e, 1.0 + e);
         assert_eq!(ax * by - ay * bx, 0.0);

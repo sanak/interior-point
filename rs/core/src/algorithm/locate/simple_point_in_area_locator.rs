@@ -33,15 +33,10 @@ pub(crate) fn locate(p: Coord<f64>, geom: &Geometry<f64>) -> i32 {
 
 /// @jts SimplePointInAreaLocator#locateInGeometry(Coordinate,Geometry)
 /// @jts-deviate GeometryCollectionIterator — JTS walks a collection with a deep
-///   preorder iterator that yields the collection itself first (hence its
-///   `g2 != geom` guard) and then its children recursively. This function returns
-///   as soon as it sees anything other than EXTERIOR, so visiting a nested
-///   collection before its leaves cannot change the answer: plain recursion over
-///   children is equivalent, and no fifth Java file has to be vendored.
+///   preorder iterator; plain recursion is equivalent because this returns on
+///   the first non-EXTERIOR answer.
 /// @jts-deviate MultiPolygon — JTS reaches it through
-///   `MultiPolygon extends GeometryCollection`, a supertype geo-types does not
-///   have, so it is matched directly. An empty member needs no guard here because
-///   `locate_point_in_polygon` begins with an emptiness check.
+///   `MultiPolygon extends GeometryCollection`, which geo-types lacks.
 fn locate_in_geometry(p: Coord<f64>, geom: &Geometry<f64>) -> i32 {
     if let Geometry::Polygon(poly) = geom {
         return locate_point_in_polygon(p, poly);
@@ -72,9 +67,7 @@ fn locate_in_geometry(p: Coord<f64>, geom: &Geometry<f64>) -> i32 {
 ///
 /// @jts SimplePointInAreaLocator#locatePointInPolygon(Coordinate,Polygon)
 pub(crate) fn locate_point_in_polygon(p: Coord<f64>, poly: &Polygon<f64>) -> i32 {
-    // Inlined rather than calling `is_geometry_empty`'s identical `Polygon` arm
-    // (`p.exterior().0.is_empty()`) to avoid the `Geometry` clone that call would
-    // require here, where only a `&Polygon` is on hand.
+    // Inlined `is_geometry_empty`: calling it would need a `Geometry` clone.
     if poly.exterior().0.is_empty() {
         return EXTERIOR;
     }
@@ -111,24 +104,16 @@ fn locate_point_in_ring(p: Coord<f64>, ring: &[Coord<f64>]) -> i32 {
     locate_in_ring(p, ring)
 }
 
-/// An instance-based point-in-area locator over one areal geometry.
+/// An instance-based point-in-area locator over one areal geometry. The static
+/// JTS `locate` is the free function above (factory/getter rule).
 ///
-/// JTS's static `locate(Coordinate,Geometry)` and instance `locate(Coordinate)`
-/// both keep the bare JTS name under the factory/getter rule — a static method sharing a name
-/// with an instance method is a factory/getter pair, not an overload set. Rust
-/// cannot put both in one inherent `impl`, so the static one is the free function
-/// above; the two live in different namespaces and neither needs a suffix.
-///
-/// Nothing in the ported subset constructs it: `verify_interior_point` reaches
-/// the free `locate` directly, and the case-table test is the only caller. It is
-/// ported because `pin.json` names the constructor and the instance method in
-/// `portedMembers`.
+/// Only tests use it; ported because `pin.json` lists it in `portedMembers`.
 #[allow(dead_code)]
 pub(crate) struct SimplePointInAreaLocator<'a> {
     geom: &'a Geometry<f64>,
 }
 
-/// Both items are unreached for the reason given on the struct above.
+/// Only tests use these; see the struct above.
 #[allow(dead_code)]
 impl<'a> SimplePointInAreaLocator<'a> {
     /// @jts SimplePointInAreaLocator#SimplePointInAreaLocator(Geometry)

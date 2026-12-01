@@ -55,9 +55,7 @@ impl InteriorPointArea {
         }
         match geom {
             Geometry::Polygon(p) => self.process_polygon(p),
-            // JTS's MultiPolygon is a GeometryCollection and falls through to
-            // the collection branch there; geo-types' is not, so it is
-            // expanded here.
+            // geo-types' MultiPolygon is not a GeometryCollection, so it is expanded here.
             Geometry::MultiPolygon(mp) => {
                 for p in &mp.0 {
                     self.process_polygon(p);
@@ -98,8 +96,7 @@ fn avg(a: f64, b: f64) -> f64 {
 /// polygonal components.
 ///
 /// @jts InteriorPointArea#getInteriorPoint(Geometry)
-/// @jts-deviate module-level name — `get_interior_point` would collide with the
-///   same static factory in the other three modules.
+/// @jts-deviate module-level name (avoids colliding with the other modules' factories).
 pub(crate) fn interior_point_area(geom: &Geometry<f64>) -> Option<Coord<f64>> {
     let int_pt = InteriorPointArea::new(geom);
     int_pt.get_interior_point()
@@ -112,13 +109,9 @@ pub(crate) fn interior_point_area(geom: &Geometry<f64>) -> Option<Coord<f64>> {
 /// @jts InteriorPointArea.InteriorPointPolygon
 pub(crate) struct InteriorPointPolygon<'a> {
     polygon: &'a Polygon<f64>,
-    /// The shell's envelope, computed once and shared with
-    /// [`ScanLineYOrdinateFinder`] and [`Self::scan_ring`].
+    /// The shell's envelope, computed once and shared with the scan-line finder and `scan_ring`.
     ///
-    /// @jts-deviate JTS's InteriorPointPolygon has no such field: it reads a
-    ///   cached `getEnvelopeInternal()` from the geometry, so both readers get
-    ///   the value for free. A `geo_types::Polygon` cannot carry that cache, so
-    ///   the value is computed here once and passed down.
+    /// @jts-deviate stands in for JTS's cached `getEnvelopeInternal()`, which a `geo_types::Polygon` cannot carry.
     shell_envelope: Option<Rect<f64>>,
     interior_point_y: f64,
     interior_section_width: f64,
@@ -130,8 +123,6 @@ impl<'a> InteriorPointPolygon<'a> {
     ///
     /// @jts InteriorPointArea.InteriorPointPolygon#InteriorPointPolygon(Polygon)
     pub(crate) fn new(polygon: &'a Polygon<f64>) -> Self {
-        // JTS reads `poly.getEnvelopeInternal()`, which for a Polygon is the
-        // shell's envelope.
         let shell_envelope = envelope_internal(&polygon.exterior().0);
         Self {
             polygon,
@@ -185,14 +176,11 @@ impl<'a> InteriorPointPolygon<'a> {
     }
 
     /// @jts InteriorPointArea.InteriorPointPolygon#scanRing(LinearRing,List<Double>)
-    /// @jts-deviate extra `env` parameter — JTS reads the ring's cached
-    ///   `getEnvelopeInternal()`. A `geo_types` ring cannot carry that cache, so
-    ///   the caller computes it and passes it in.
+    /// @jts-deviate extra `env` parameter: a `geo_types` ring cannot cache its envelope.
     fn scan_ring(&self, ring: &[Coord<f64>], env: Option<Rect<f64>>, crossings: &mut Vec<f64>) {
         // skip rings which don't cross scan line
         let Some(env) = env else {
-            // An empty ring has no envelope; JTS's empty Envelope intersects
-            // nothing, so this takes the same path as "does not intersect".
+            // An empty ring has no envelope; JTS's empty Envelope intersects nothing.
             return;
         };
         if !Self::intersects_horizontal_line_envelope(&env, self.interior_point_y) {
@@ -231,10 +219,6 @@ impl<'a> InteriorPointPolygon<'a> {
             return;
         }
 
-        // JTS: `Assert.isTrue(0 == crossings.size() % 2, ...)`, kept literally,
-        // as the TypeScript port does. `clippy::manual_is_multiple_of` would
-        // push this to `is_multiple_of`, which is stable only since 1.87; the
-        // lint honours the declared `rust-version` and so leaves it alone.
         assert!(
             crossings.len() % 2 == 0,
             "Interior Point robustness failure: odd number of scanline crossings"
@@ -352,10 +336,7 @@ pub(crate) struct ScanLineYOrdinateFinder<'a> {
 
 impl<'a> ScanLineYOrdinateFinder<'a> {
     /// @jts InteriorPointArea.ScanLineYOrdinateFinder#ScanLineYOrdinateFinder(Polygon)
-    /// @jts-deviate extra `shell_envelope` parameter — JTS reads the cached
-    ///   `poly.getEnvelopeInternal()` here, which `InteriorPointPolygon` has
-    ///   already computed. Passing it in is what keeps the shell from being
-    ///   scanned twice.
+    /// @jts-deviate extra `shell_envelope` parameter, so the shell is not scanned twice.
     pub(crate) fn new(poly: &'a Polygon<f64>, shell_envelope: Option<Rect<f64>>) -> Self {
         // initialize using extremal values
         let (lo_y, hi_y) = match shell_envelope {
@@ -372,10 +353,7 @@ impl<'a> ScanLineYOrdinateFinder<'a> {
 
     /// @jts InteriorPointArea.ScanLineYOrdinateFinder#getScanLineY()
     pub(crate) fn get_scan_line_y(&mut self) -> f64 {
-        // `poly` is a `&'a Polygon` whose lifetime outlives `self`, so copying
-        // the reference out frees it from `self`'s borrow. Reading it through
-        // `self` while `process` holds `&mut self` would not compile, and
-        // cloning the rings to dodge that would allocate the whole ring.
+        // Copy the `&'a` reference out so `process` can borrow `self` mutably.
         let poly = self.poly;
         self.process(&poly.exterior().0);
         for ring in poly.interiors() {
@@ -405,21 +383,13 @@ impl<'a> ScanLineYOrdinateFinder<'a> {
 }
 
 /// @jts InteriorPointArea.ScanLineYOrdinateFinder#getScanLineY(Polygon)
-/// @jts-deviate module-level function — the factory/getter rule maps a static factory to a
-///   module level and the instance getter to a method; in Rust an associated
-///   function and a method of the same name would collide, so both languages
-///   place it here for symmetry. The extra `shell_envelope` parameter forwards
-///   the value `InteriorPointPolygon` computed; see the constructor above.
+/// @jts-deviate module-level function (factory/getter rule); forwards `shell_envelope`.
 fn get_scan_line_y(poly: &Polygon<f64>, shell_envelope: Option<Rect<f64>>) -> f64 {
     let mut finder = ScanLineYOrdinateFinder::new(poly, shell_envelope);
     finder.get_scan_line_y()
 }
 
-/// @jts-deviate The even-crossing assertion has no end-to-end input on this side:
-///   `geo_types::Polygon::new` closes every ring, so an odd crossing count is
-///   unreachable through `interior_point`. `InteriorPointPolygon` is
-///   crate-internal, so `rs/core/tests/` cannot reach it either. The direct
-///   unit test therefore lives here, the same arrangement `centroid.rs` uses.
+/// @jts-deviate in-file unit tests: an odd crossing count is unreachable through the public API.
 #[cfg(test)]
 mod tests {
     use super::{InteriorPointPolygon, avg};
@@ -460,9 +430,6 @@ mod tests {
 
     #[test]
     fn treats_an_empty_crossing_list_as_a_zero_area_polygon() {
-        // JTS returns before the assertion when there are no crossings, so a
-        // zero-area polygon keeps the default interior point rather than
-        // failing.
         let poly = unit_square();
         let mut int_pt = InteriorPointPolygon::new(&poly);
         int_pt.find_best_midpoint(&mut []);

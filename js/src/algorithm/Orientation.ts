@@ -6,10 +6,6 @@ import { orientationIndexCoordinate } from "./CGAlgorithmsDD.ts";
  * Functions to compute the orientation of basic geometric structures
  * including point triplets (triangles) and rings.
  *
- * Only the subset reachable from `Centroid.addShell` is ported; see
- * `portedMembers` for `upstream/jts/main/algorithm/Orientation.java` in
- * `upstream/jts/pin.json`.
- *
  * @jts Orientation
  */
 
@@ -113,9 +109,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
   let iUpHi = 0;
   for (let i = 1; i <= nPts; i++) {
     const py = ring[i][1];
-    /*
-     * If segment is upwards and endpoint is higher, record it
-     */
+    // If segment is upwards and endpoint is higher, record it
     if (py > prevY && py >= upHiPt[1]) {
       upHiPt = ring[i];
       iUpHi = i;
@@ -123,9 +117,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
     }
     prevY = py;
   }
-  /*
-   * Check if ring is flat and return default value if so
-   */
+  // Check if ring is flat and return default value if so
   if (iUpHi === 0) return false;
 
   /*
@@ -158,10 +150,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
      * (including the case where the input array has fewer than 4 elements), or
      * it contains coincident line segments.
      *
-     * The `upLowPt === null` test is an addition: Java reaches this branch only
-     * when iUpHi !== 0, which implies upLowPt was assigned, but TypeScript's flow
-     * analysis cannot see that. Returning false is what the A-B-A case returns
-     * anyway, so no observable behaviour changes.
+     * The `upLowPt === null` test only satisfies flow analysis; it returns what A-B-A returns.
      */
     if (upLowPt === null || equals2D(upLowPt, upHiPt) || equals2D(downLowPt, upHiPt) || equals2D(upLowPt, downLowPt)) {
       return false;
@@ -174,9 +163,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
      */
     return index(upLowPt, upHiPt, downLowPt) === COUNTERCLOCKWISE;
   } else {
-    /*
-     * Flat cap - direction of flat top determines orientation
-     */
+    // Flat cap - direction of flat top determines orientation
     const delX = downHiPt[0] - upHiPt[0];
     return delX < 0;
   }
