@@ -106,7 +106,7 @@ jobs:
           // A rejected geometry must not leave the instance unusable for the next call.
           assert.deepEqual(interiorPoint(square), [5, 5]);
 
-          console.log(`wasm smoke ok: ${declared.length} bindings`);
+          console.log(`wasm smoke ok: ${exported.length} bindings`);
           EOF
           node smoke.cjs
       - uses: pnpm/action-setup@v6
