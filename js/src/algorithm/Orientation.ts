@@ -109,7 +109,9 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
   let iUpHi = 0;
   for (let i = 1; i <= nPts; i++) {
     const py = ring[i][1];
-    // If segment is upwards and endpoint is higher, record it
+    /*
+     * If segment is upwards and endpoint is higher, record it
+     */
     if (py > prevY && py >= upHiPt[1]) {
       upHiPt = ring[i];
       iUpHi = i;
@@ -117,7 +119,9 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
     }
     prevY = py;
   }
-  // Check if ring is flat and return default value if so
+  /*
+   * Check if ring is flat and return default value if so
+   */
   if (iUpHi === 0) return false;
 
   /*
@@ -163,7 +167,9 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
      */
     return index(upLowPt, upHiPt, downLowPt) === COUNTERCLOCKWISE;
   } else {
-    // Flat cap - direction of flat top determines orientation
+    /*
+     * Flat cap - direction of flat top determines orientation
+     */
     const delX = downHiPt[0] - upHiPt[0];
     return delX < 0;
   }
