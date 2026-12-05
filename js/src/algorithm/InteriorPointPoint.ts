@@ -36,12 +36,10 @@ export class InteriorPointPoint {
       case "Point":
         this.addCoordinate(geom.coordinates);
         break;
-      // JTS's MultiPoint is a GeometryCollection and falls through to the
-      // collection branch there; GeoJSON's is not, so it is expanded here.
+      // GeoJSON's MultiPoint is not a GeometryCollection, so it is expanded here.
       case "MultiPoint":
         for (const c of geom.coordinates) {
-          // Stands in for the `geom.isEmpty()` guard JTS applies to each child
-          // Point on the way down; flattening the recursion would lose it.
+          // JTS's per-child `isEmpty()` guard.
           if (c.length === 0) continue;
           this.addCoordinate(c);
         }
@@ -56,8 +54,7 @@ export class InteriorPointPoint {
 
   /** @jts InteriorPointPoint#add(Coordinate) */
   private addCoordinate(point: Coordinate): void {
-    // `centroid` is null only for an empty input, which returns from
-    // addGeometry before this is reachable.
+    // `centroid` is null only for an empty input, which never reaches here.
     const dist = distance(point, this.centroid as Coordinate);
     if (dist < this.minDistance) {
       this.interiorPoint = [...point];
@@ -82,8 +79,7 @@ export class InteriorPointPoint {
  * @param geom the geometry to compute
  * @return the computed interior point, or null if the geometry has no puntal components
  * @jts InteriorPointPoint#getInteriorPoint(Geometry)
- * @jts-deviate module-level name — `getInteriorPoint` would collide with the
- *   same static factory in the other three modules.
+ * @jts-deviate module-level name (avoids colliding with the other modules' factories).
  */
 export function interiorPointPoint(geom: Geometry): Coordinate | null {
   const intPt = new InteriorPointPoint(geom);

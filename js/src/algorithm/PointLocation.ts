@@ -7,8 +7,7 @@ import { RayCrossingCounter } from "./RayCrossingCounter.ts";
  * Functions for locating points within basic geometric structures such as line
  * segments, lines and rings.
  *
- * Only the ring half is ported: `isOnSegment` and both `isOnLine` overloads are
- * linear predicates outside the point-in-polygon stack.
+ * Only the ring functions are ported.
  *
  * @jts PointLocation
  */

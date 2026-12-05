@@ -22,20 +22,15 @@ pub(crate) struct RayCrossingCounter {
     is_point_on_segment: bool,
 }
 
-// The exact coordinate comparisons below are Java's ordinate equality. The
-// algorithm's correctness depends on exact vertex identity, so an epsilon must
-// never be substituted — if `clippy::float_cmp` is ever enabled, allow it here
-// rather than loosening it.
+// The exact float comparisons below are deliberate: correctness depends on
+// exact vertex identity, so never substitute an epsilon.
 impl RayCrossingCounter {
     /// Determines the location of a point in a ring. This method is an exemplar
     /// of how to use this struct.
     ///
     /// @jts RayCrossingCounter#locatePointInRing(Coordinate,Coordinate[])
     /// @jts-adapter RayCrossingCounter#locatePointInRing(Coordinate,CoordinateSequence)
-    ///   — the ports have no sequence abstraction, so only the slice overload is
-    ///   ported and it stands in for both. The name carries every parameter type
-    ///   because the overload-suffix rule decides the form from the whole Java overload set,
-    ///   not from the subset that is ported.
+    ///   — no sequence abstraction, so the slice overload stands in for both.
     pub(crate) fn locate_point_in_ring_coordinate_coordinates(
         p: Coord<f64>,
         ring: &[Coord<f64>],
@@ -117,9 +112,7 @@ impl RayCrossingCounter {
 
     /// Gets the count of crossings.
     ///
-    /// Nothing in the ported subset calls this: `locate_point_in_ring_*` reads
-    /// `get_location` instead. It is ported because `pin.json`'s `portedMembers`
-    /// for `RayCrossingCounter` lists it among the 7 of 8 declared members in scope.
+    /// Unused, but ported because `pin.json` lists it in `portedMembers`.
     ///
     /// @jts RayCrossingCounter#getCount()
     #[allow(dead_code)]
@@ -153,8 +146,7 @@ impl RayCrossingCounter {
     /// Tests whether the point lies in or on the ring, polygon or multipolygon
     /// from which the processed segments were provided.
     ///
-    /// Nothing in the ported subset calls this, for the same reason as
-    /// `get_count`.
+    /// Unused, but ported because `pin.json` lists it in `portedMembers`.
     ///
     /// @jts RayCrossingCounter#isPointInPolygon()
     #[allow(dead_code)]

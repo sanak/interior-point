@@ -29,10 +29,7 @@ export class RayCrossingCounter {
    * @return the location of the point in the ring
    * @jts RayCrossingCounter#locatePointInRing(Coordinate,Coordinate[])
    * @jts-adapter RayCrossingCounter#locatePointInRing(Coordinate,CoordinateSequence)
-   *   — the ports have no sequence abstraction, so only the array overload is
-   *   ported and it stands in for both. The name carries every parameter type
-   *   because the overload-suffix rule decides the form from the whole Java overload set, not
-   *   from the subset that is ported.
+   *   — no sequence abstraction, so the array overload stands in for both.
    */
   static locatePointInRingCoordinateCoordinates(p: Coordinate, ring: Coordinate[]): number {
     const counter = new RayCrossingCounter(p);

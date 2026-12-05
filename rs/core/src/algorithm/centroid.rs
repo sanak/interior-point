@@ -67,9 +67,7 @@ impl Centroid {
             Geometry::Point(p) => self.add_point(p.0),
             Geometry::LineString(ls) => self.add_line_segments(&ls.0),
             Geometry::Polygon(poly) => self.add_polygon(poly),
-            // JTS's MultiPoint, MultiLineString and MultiPolygon are all
-            // GeometryCollections, so they fall through to the collection
-            // branch there. geo-types' are not, so they are expanded here.
+            // geo-types' Multi* types are not GeometryCollections as in JTS, so expand them here.
             Geometry::MultiPoint(mp) => {
                 for p in &mp.0 {
                     self.add_point(p.0);

@@ -13,10 +13,7 @@ import { interiorPointPoint } from "./InteriorPointPoint.ts";
  * @param geom a geometry in which to find an interior point
  * @return the location of an interior point, or <code>null</code> if the input is empty
  * @jts InteriorPoint#getInteriorPoint(Geometry)
- * @jts-deviate module-level name — `getInteriorPoint` would collide with the
- *   same static factory in the other three modules. This is the
- *   package's only public entry point, so it also takes `null` for an absent
- *   geometry, which JTS expresses as an empty Geometry instance.
+ * @jts-deviate module-level name (avoids colliding with the other modules' factories); also accepts `null`.
  */
 export function interiorPoint(geom: Geometry | null): Coordinate | null {
   if (geom === null) return null;
@@ -40,19 +37,13 @@ export function interiorPoint(geom: Geometry | null): Coordinate | null {
 
 /** @jts InteriorPoint#dimensionNonEmpty(Geometry) */
 export function dimensionNonEmpty(geom: Geometry): number {
-  // JTS builds the filter and applies it; here the filter is the traversal,
-  // so this is a single call.
   return dimensionNonEmptyFilter(geom);
 }
 
 /**
  * @jts InteriorPoint.DimensionNonEmptyFilter#filter(Geometry)
  * @jts InteriorPoint.DimensionNonEmptyFilter#getDimension()
- * @jts-deviate GeometryFilter / Geometry.apply() are not part of the adapted
- *   geometry model, so the filter becomes a recursive traversal with identical
- *   semantics. The receptacle is preserved, per the structure rule: the function
- *   keeps the filter's name and its body mirrors `filter(Geometry elem)`,
- *   returning what `getDimension()` would have reported.
+ * @jts-deviate no GeometryFilter in the adapted model, so the filter is a recursive traversal (structure rule).
  */
 function dimensionNonEmptyFilter(elem: Geometry): number {
   let dim = -1;

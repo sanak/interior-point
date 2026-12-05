@@ -1,19 +1,14 @@
-// The single sanctioned `Position` import in `js/src`: the alias below is what
-// every other module uses in its place, so this file must name the underlying
-// GeoJSON type once to define it.
+// The one `Position` import in `js/src`: it defines the `Coordinate` alias.
 // eslint-disable-next-line no-restricted-imports
 import type { Geometry, Position } from "geojson";
 
 /**
- * The adapter between JTS's geometry model and GeoJSON. The adapter boundary:
- * every geometry-model helper the ported algorithms need lives here, and
- * nothing else in `js/src` may define one.
+ * The adapter between JTS's geometry model and GeoJSON. Every geometry-model
+ * helper the ported algorithms need lives here and nowhere else.
  */
 
 /**
- * JTS's `Coordinate`. GeoJSON names the same thing `Position`; because that is
- * a structural alias (`number[]`) rather than a nominal type, this alias
- * introduces a second label for one type rather than renaming anyone's type.
+ * JTS's `Coordinate`; GeoJSON calls it `Position`.
  *
  * @jts-adapter Coordinate
  */
@@ -21,8 +16,7 @@ export type Coordinate = Position;
 
 /**
  * JTS's `Envelope`, reduced to what the ported algorithms read. GeoJSON has no
- * named record for this — a `bbox` is a positional `number[]` — so the adapter
- * defines it, and per the adapter boundary it therefore keeps the JTS name.
+ * named record for it, so it keeps the JTS name.
  *
  * @jts-adapter Envelope
  */
@@ -34,13 +28,8 @@ export interface Envelope {
 }
 
 /**
- * Computes a ring's envelope in a single pass.
- *
- * JTS caches this on the `LinearRing`, so `scanRing` and
- * `ScanLineYOrdinateFinder` both read it for free. A GeoJSON ring cannot carry
- * that cache, so this recomputes on every call and the sharing happens in the
- * caller instead: `InteriorPointPolygon` computes the shell's envelope once and
- * passes it to both readers.
+ * Computes a ring's envelope in a single pass. JTS caches this on the
+ * `LinearRing`; a GeoJSON ring cannot, so callers share the result instead.
  *
  * @jts-adapter LinearRing.getEnvelopeInternal()
  */
@@ -49,10 +38,7 @@ export function envelopeInternal(ring: Coordinate[]): Envelope {
   let minY = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
-  // Indexed rather than `for (const [x, y] of ring)`. This runs once per ring
-  // per scan, and destructuring each Position allocates: measured 4.8x slower
-  // on a 100,000-point ring, which showed up as a whole-benchmark regression
-  // when the retrofit put this on the areal path.
+  // Indexed loop: destructuring each Position allocates on this hot path.
   for (let i = 0; i < ring.length; i++) {
     const x = ring[i][0];
     const y = ring[i][1];
@@ -65,10 +51,7 @@ export function envelopeInternal(ring: Coordinate[]): Envelope {
 }
 
 /**
- * Widens `a` to cover `b`. A private helper of `envelopeInternalGeometry`, not a
- * substitute for any JTS member the port reaches: JTS builds a geometry's
- * envelope inside each subclass's `computeEnvelopeInternal`, and the
- * `Geometry.getEnvelopeInternal()` tag below records that substitution whole.
+ * Widens `a` to cover `b`. A private helper of `envelopeInternalGeometry`.
  */
 function union(a: Envelope, b: Envelope): Envelope {
   return {
@@ -80,20 +63,11 @@ function union(a: Envelope, b: Envelope): Envelope {
 }
 
 /**
- * A whole geometry's envelope.
+ * A whole geometry's envelope; `envelopeInternal` is the ring form, split out
+ * because GeoJSON has no type spanning rings and geometries.
  *
- * `envelopeInternal` above takes a ring; this takes a geometry. JTS has one
- * `Geometry.getEnvelopeInternal()` that `LinearRing` inherits, so this is not a
- * Java overload and the overload-suffix rule does not apply — the split into two functions
- * exists because neither target model has a supertype spanning rings and
- * geometries. The two are told apart by their tags.
- *
- * A polygon's envelope is its shell's: holes lie inside the shell and cannot
- * widen it, which is what JTS's `Polygon.computeEnvelopeInternal` relies on.
- *
- * An empty geometry yields `envelopeInternal([])`, whose reversed bounds make
- * `envelopeIntersectsCoordinate` false for every point — the same "intersects
- * nothing" answer JTS's empty `Envelope` gives.
+ * A polygon's envelope is its shell's, since holes cannot widen it. An empty
+ * geometry yields reversed bounds, which intersect nothing, as in JTS.
  *
  * @jts-adapter Geometry.getEnvelopeInternal()
  */
@@ -117,9 +91,6 @@ export function envelopeInternalGeometry(geometry: Geometry): Envelope {
 
 /**
  * Tests whether an envelope contains a point, boundary included.
- *
- * JTS spells this `!(x > maxx || x < minx || y > maxy || y < miny)`; the
- * positive form below is the same predicate.
  *
  * @jts-adapter Envelope.intersects(Coordinate)
  */
@@ -149,11 +120,8 @@ export function isGeometryEmpty(geometry: Geometry): boolean {
 
 /**
  * The topological dimension of a geometry: 0 for puntal, 1 for lineal, 2 for
- * areal. A GeometryCollection takes the highest dimension among its members,
- * matching JTS's `GeometryCollection.getDimension()`.
- *
- * This is **not** `InteriorPoint.dimensionNonEmpty`, which additionally skips
- * empty elements; that lives in `interiorPoint.ts` as a port of the JTS filter.
+ * areal. A GeometryCollection takes the highest dimension among its members.
+ * Unlike `InteriorPoint.dimensionNonEmpty`, empty elements are not skipped.
  *
  * @jts-adapter Geometry.getDimension()
  */
@@ -181,15 +149,10 @@ export function dimension(geometry: Geometry): number {
 
 /**
  * The coordinates of every non-empty element whose own `dimension` equals `dim`,
- * in traversal order, descending through a `GeometryCollection`. Empty elements
- * contribute nothing, and neither does an element of any other dimension.
+ * in traversal order, descending through a `GeometryCollection`.
  *
- * Walking a geometry to collect coordinates is a geometry-model helper, so it
- * lives here with the rest of them. The dimension is a parameter rather than
- * something this function computes: the one its caller needs is
- * `InteriorPoint`'s `dimensionNonEmpty`, which additionally skips empty
- * elements and which lives in a module that already imports this one, so
- * computing it here would close an import cycle.
+ * `dim` is a parameter because computing `dimensionNonEmpty` here would create
+ * an import cycle.
  *
  * @jts-adapter Geometry.getCoordinates()
  */

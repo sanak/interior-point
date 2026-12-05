@@ -64,9 +64,7 @@ export class Centroid {
       case "Polygon":
         this.addPolygon(geom);
         break;
-      // JTS's MultiPoint, MultiLineString and MultiPolygon are all
-      // GeometryCollections, so they fall through to the collection branch
-      // there. GeoJSON's are not, so the adapter expands them here.
+      // GeoJSON's Multi* types are not GeometryCollections as in JTS, so expand them here.
       case "MultiPoint":
         for (const c of geom.coordinates) this.addPoint(c);
         break;

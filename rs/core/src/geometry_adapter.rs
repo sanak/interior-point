@@ -1,29 +1,15 @@
-//! The adapter between JTS's geometry model and geo-types. The adapter boundary:
-//! every geometry-model helper the ported algorithms need lives here, and
-//! nothing else in `rs/core/src` may define one.
+//! The adapter between JTS's geometry model and geo-types. Every geometry-model
+//! helper the ported algorithms need lives here and nowhere else.
 //!
-//! `Coordinate` maps to `geo_types::Coord<f64>` and `Envelope` to
-//! `geo_types::Rect<f64>`; both are named canonically by geo-types, so neither
-//! gets an alias here, per the adapter boundary.
+//! `Coordinate` maps to `Coord<f64>` and `Envelope` to `Rect<f64>`, unaliased.
 
 use geo_types::{Coord, Geometry, Rect};
 
-/// Computes a ring's envelope in a single pass.
+/// Computes a ring's envelope in a single pass. JTS caches this on the
+/// `LinearRing`; a `geo_types` ring cannot, so callers share the result instead.
 ///
-/// JTS caches this on the `LinearRing`, so `scan_ring` and
-/// `ScanLineYOrdinateFinder` both read it for free. A `geo_types` ring cannot
-/// carry that cache, so this recomputes on every call and the sharing happens in
-/// the caller instead: `InteriorPointPolygon` computes the shell's envelope once
-/// and passes it to both readers.
-///
-/// The `geo` crate's `BoundingRect` trait would do this, but `geo` is a
-/// dev-dependency: `geo-types` is the only runtime dependency this crate has,
-/// and the port adds none. `Rect` itself lives in `geo-types`, so the return
-/// type is still the one the adapter boundary names for `Envelope`.
-///
-/// Returns `None` for an empty ring, which has no envelope. JTS returns an
-/// empty `Envelope` there instead; both take the "intersects nothing" path at
-/// every call site, and `Rect` cannot represent an empty extent.
+/// Returns `None` for an empty ring, since `Rect` cannot represent JTS's empty
+/// `Envelope`; both intersect nothing.
 ///
 /// @jts-adapter LinearRing.getEnvelopeInternal()
 pub(crate) fn envelope_internal(ring: &[Coord<f64>]) -> Option<Rect<f64>> {
@@ -54,15 +40,8 @@ pub(crate) fn envelope_internal(ring: &[Coord<f64>]) -> Option<Rect<f64>> {
     ))
 }
 
-/// Widens `a` to cover `b`, treating `None` as the empty envelope.
-///
-/// A private helper of [`envelope_internal_geometry`], not a substitute for any
-/// JTS member the port reaches: JTS builds a geometry's envelope inside each
-/// subclass's `computeEnvelopeInternal`, and the `Geometry.getEnvelopeInternal()`
-/// tag below records that substitution whole.
-///
-/// Private to this module because that function is its only caller; it is not
-/// part of the adapter's named surface.
+/// Widens `a` to cover `b`, treating `None` as the empty envelope. A private
+/// helper of [`envelope_internal_geometry`].
 fn union(a: Option<Rect<f64>>, b: Option<Rect<f64>>) -> Option<Rect<f64>> {
     match (a, b) {
         (None, other) | (other, None) => other,
@@ -79,23 +58,11 @@ fn union(a: Option<Rect<f64>>, b: Option<Rect<f64>>) -> Option<Rect<f64>> {
     }
 }
 
-/// A whole geometry's envelope.
+/// A whole geometry's envelope; [`envelope_internal`] is the ring form, split out
+/// because geo-types has no type spanning rings and geometries.
 ///
-/// [`envelope_internal`] above takes a ring; this takes a geometry. JTS has one
-/// `Geometry.getEnvelopeInternal()` that `LinearRing` inherits, so this is not a
-/// Java overload and the overload-suffix rule does not apply — the split into two functions
-/// exists because neither target model has a supertype spanning rings and
-/// geometries. The two are told apart by their tags.
-///
-/// A polygon's envelope is its shell's: holes lie inside the shell and cannot
-/// widen it, which is what JTS's `Polygon.computeEnvelopeInternal` relies on.
-///
-/// Returns `None` for an empty geometry, the "intersects nothing" contract
-/// [`envelope_internal`] already uses.
-///
-/// `SimplePointInAreaLocator::locate` is its only caller, and
-/// `verify_interior_point` is what reaches that, so this is compiled into every
-/// build. It stays `pub(crate)`: nothing outside the crate can name it.
+/// A polygon's envelope is its shell's, since holes cannot widen it. Returns
+/// `None` for an empty geometry.
 ///
 /// @jts-adapter Geometry.getEnvelopeInternal()
 pub(crate) fn envelope_internal_geometry(geometry: &Geometry<f64>) -> Option<Rect<f64>> {
@@ -123,14 +90,8 @@ pub(crate) fn envelope_internal_geometry(geometry: &Geometry<f64>) -> Option<Rec
     }
 }
 
-/// Tests whether an envelope contains a point, boundary included.
-///
-/// JTS spells this `!(x > maxx || x < minx || y > maxy || y < miny)`; the
-/// positive form below is the same predicate. `None` is the empty envelope and
-/// intersects nothing.
-///
-/// Its callers are `locate` and `locate_point_in_ring` in
-/// `simple_point_in_area_locator`, which `verify_interior_point` reaches.
+/// Tests whether an envelope contains a point, boundary included. `None` is the
+/// empty envelope and intersects nothing.
 ///
 /// @jts-adapter Envelope.intersects(Coordinate)
 pub(crate) fn envelope_intersects_coordinate(env: Option<Rect<f64>>, p: Coord<f64>) -> bool {
@@ -160,9 +121,7 @@ pub(crate) fn is_geometry_empty(geometry: &Geometry<f64>) -> bool {
 
 /// The topological dimension of a geometry: 0 for puntal, 1 for lineal, 2 for
 /// areal. A GeometryCollection takes the highest dimension among its members.
-///
-/// This is **not** `InteriorPoint::dimension_non_empty`, which additionally
-/// skips empty elements.
+/// Unlike `InteriorPoint::dimension_non_empty`, empty elements are not skipped.
 ///
 /// @jts-adapter Geometry.getDimension()
 pub(crate) fn dimension(geometry: &Geometry<f64>) -> i32 {
@@ -180,14 +139,9 @@ pub(crate) fn dimension(geometry: &Geometry<f64>) -> i32 {
 /// The coordinates of every non-empty element whose own [`dimension`] equals
 /// `dim`, in traversal order, descending through a GeometryCollection.
 ///
-/// `dim` is a parameter rather than something computed here because the
-/// dimension its caller needs is `InteriorPoint`'s non-empty one, which lives in
-/// `algorithm::interior_point`; computing it here would point the adapter back
-/// at a module that already imports it.
-///
-/// `Line`, `Rect` and `Triangle` contribute nothing and need no arm: they are
-/// empty under [`is_geometry_empty`], which is the same treatment they get from
-/// every other function here.
+/// `dim` is a parameter because computing `dimension_non_empty` here would make
+/// the adapter depend on `algorithm::interior_point`. `Line`, `Rect` and
+/// `Triangle` contribute nothing: [`is_geometry_empty`] treats them as empty.
 ///
 /// @jts-adapter Geometry.getCoordinates()
 pub(crate) fn coordinates_at_dimension(geometry: &Geometry<f64>, dim: i32) -> Vec<Coord<f64>> {

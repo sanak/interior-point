@@ -1,7 +1,4 @@
-//! Input and output for the interior-point CLI. Both halves of format
-//! knowledge live here: this module turns bytes into an `Input` and turns an
-//! `InputKind` plus the computed points back into bytes, so `run` never names
-//! a format.
+//! Input and output for the interior-point CLI; `run` never names a format.
 //!
 //! @jts-adapter JTSOpCmd — jtsop (org.locationtech.jtstest.cmd.JTSOpCmd) is the
 //!   prior art for this CLI's surface; the code is original, nothing is ported.
@@ -20,13 +17,8 @@ use super::args::OutputFormat;
 
 /// The members of a JSON object, in the order they were read.
 ///
-/// `serde_json::Value` cannot carry that order here. Its `Map` is a `BTreeMap`
-/// unless serde_json's `preserve_order` feature is on, that feature is additive
-/// across the whole dependency graph, and it also turns `Map::remove` into
-/// `swap_remove` — which `geojson` 0.24's Feature parser calls for `type`,
-/// `geometry`, `properties`, `id` and `bbox`, so turning it on would scramble
-/// the remaining members rather than order them. `serde_json_lenient` is a
-/// separate crate whose own `preserve_order` feature reaches nothing else.
+/// `serde_json_lenient` with `preserve_order` keeps member order without
+/// enabling serde_json's graph-wide `preserve_order`, which would break `geojson`.
 pub type Members = Map<String, Value>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,9 +28,8 @@ pub enum InputKind {
     FeatureCollection,
 }
 
-/// One input geometry with the envelope metadata it arrived in. `meta` is every
-/// member of the source Feature except `type`, `bbox` and `geometry`, in input
-/// order, and is `None` when the input was a bare geometry.
+/// `meta` is every Feature member except `type`, `bbox` and `geometry`, in
+/// input order; `None` for a bare geometry.
 #[derive(Debug)]
 pub struct InputRecord {
     pub geometry: Option<Geometry<f64>>,
@@ -111,12 +102,8 @@ fn parse_wkt(text: &str) -> Result<Input, InputError> {
     })
 }
 
-/// Parses strict JSON — what `JSON.parse`, and so the TypeScript CLI, accepts.
-///
-/// `serde_json_lenient::from_str` is not that: its `Deserializer` is built with
-/// `ignore_trailing_commas` and `allow_comments` both on, so it would take input
-/// the other CLI rejects. Both are switched off here, and `end()` reproduces the
-/// consumed-the-whole-input check `from_str` makes once the value is read.
+/// Parses strict JSON, as `JSON.parse` does: the lenient extensions are off,
+/// and `end()` rejects trailing input as `from_str` would.
 fn parse_json(text: &str) -> Result<Value, serde_json_lenient::Error> {
     let mut deserializer = serde_json_lenient::Deserializer::from_str(text);
     deserializer.set_ignore_trailing_commas(false);
@@ -164,22 +151,16 @@ fn type_member(value: &Value) -> Option<&str> {
     value.get("type").and_then(Value::as_str)
 }
 
-/// Hands one geometry member to `geojson`, whose own reader owns every geometry
-/// shape. The member is re-rendered rather than passed as a value because
-/// `geojson` reads `serde_json`'s tree and this module reads an ordered one.
-/// No coordinate moves in the process, but only because both crates carry
-/// `float_roundtrip`: writing is exact either way, and without that feature the
-/// second read is free to land one ULP off. `Cargo.toml` records the same.
+/// Re-renders the member as text for `geojson`, which reads `serde_json`'s tree.
+/// `float_roundtrip` on both JSON crates keeps the coordinates exact.
 fn parse_geometry(value: &Value) -> Result<Geometry<f64>, InputError> {
     let text = serde_json_lenient::to_string(value).map_err(|e| InputError(e.to_string()))?;
     let parsed = geojson::Geometry::from_str(&text).map_err(|e| InputError(e.to_string()))?;
     Geometry::<f64>::try_from(parsed).map_err(|e| InputError(e.to_string()))
 }
 
-/// Splits a Feature into its geometry and everything worth carrying to the
-/// output. `properties`, `id` and foreign members survive in input order;
-/// `bbox` is dropped deliberately — it described the input geometry, and
-/// carrying it past the substitution would wrap a box around a single point.
+/// Splits a Feature into its geometry and the members carried to the output.
+/// `bbox` is dropped: it described the input geometry, not the point.
 fn split_feature(value: &Value) -> Result<InputRecord, InputError> {
     let members = match (type_member(value), value.as_object()) {
         (Some("Feature"), Some(members)) => members,
@@ -253,18 +234,11 @@ pub fn serialize(kind: InputKind, records: Vec<OutputRecord>, format: OutputForm
 
 /// Writes `value` as JSON text, the way `JSON.stringify` writes it.
 ///
-/// Every number goes through `json_number` instead of serde's writer because
-/// JavaScript has no integer type: the TypeScript CLI's `JSON.parse` turns
-/// `1.0`, `1e2` and `3` alike into doubles, and `JSON.stringify` writes them
-/// back as `1`, `100` and `3`. Rust keeps a whole `f64` whole and a JSON integer
-/// an integer, so without this the two CLIs would disagree on every round
-/// coordinate and on every round number carried through from a Feature's
-/// `properties`. Null, booleans and strings are handed to serde, so escaping
-/// stays its business and no hand-written escape appears here.
+/// Numbers go through `json_number` so output is byte-identical with the
+/// TypeScript CLI, where every number is a double.
 fn write_json(value: &Value, out: &mut String) {
     match value {
-        // A parsed number always has an `f64`; `NaN` renders as `null`, which is
-        // what `JSON.stringify` writes for a number it cannot express.
+        // `NaN` renders as `null`, as in `JSON.stringify`.
         Value::Number(number) => out.push_str(&json_number(number.as_f64().unwrap_or(f64::NAN))),
         Value::Array(items) => {
             out.push('[');
@@ -292,20 +266,10 @@ fn write_json(value: &Value, out: &mut String) {
     }
 }
 
-/// Renders `v` as ECMAScript's `Number::toString` does, which is the decimal
-/// form `JSON.stringify` emits.
+/// Renders `v` as ECMAScript's `Number::toString` does.
 ///
-/// The digits come from `ryu` rather than from `{:e}`. Both write the shortest
-/// string that round-trips, but where two equally short strings are equally
-/// close to `v` the standard library keeps one and ECMAScript takes the one
-/// ending in an even digit — `ryu` breaks the tie the same way ECMAScript does,
-/// so `1186772172624852.2` stays itself instead of becoming `…3`. Plain `{}`
-/// cannot stand in at all: `Display` for `f64` never goes exponential, and
-/// writes `1e30` as `1000000000000000019884624838656`.
-///
-/// `ryu` chooses its own point between plain and exponential notation, so only
-/// its digits and its exponent are taken; where the decimal point lands is
-/// decided below by the ECMAScript rule.
+/// Digits come from `ryu`, which breaks shortest-representation ties the way
+/// ECMAScript does; the decimal point is placed by the ECMAScript rule.
 fn json_number(v: f64) -> String {
     if !v.is_finite() {
         return "null".to_string();
@@ -353,8 +317,7 @@ fn json_number(v: f64) -> String {
     format!("0.{}{digits}", "0".repeat(-n as usize))
 }
 
-/// `type` leads and `geometry` trails, with the metadata the input carried in
-/// between, in its original order.
+/// `type` first, then the input's metadata in order, then `geometry`.
 fn feature_for(record: OutputRecord) -> Value {
     let mut members = Members::new();
     members.insert("type".to_string(), Value::from("Feature"));
@@ -383,9 +346,8 @@ fn point_geometry(point: Option<Coord<f64>>) -> Value {
 }
 
 /// @jts-adapter WKTWriter — JTS writes a space between the type name and the
-///   coordinate list, and writes `POINT EMPTY` for an empty point. The `wkt`
-///   crate writes neither: it omits the space, and `geo_types::Point<f64>` has
-///   no empty value to hand it. Both shapes are produced here instead.
+///   coordinate list, and writes `POINT EMPTY` for an empty point; the `wkt`
+///   crate does neither.
 fn point_wkt(point: Option<Coord<f64>>) -> String {
     match point {
         Some(p) => format!("POINT ({} {})", p.x, p.y),

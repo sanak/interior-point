@@ -2,14 +2,8 @@
  * Implements extended-precision floating-point numbers
  * which maintain 106 bits (approximately 30 decimal digits) of precision.
  *
- * Only the subset reachable from {@link orientationIndexDouble} is ported; see
- * `portedMembers` for `upstream/jts/main/math/DD.java` in `upstream/jts/pin.json`.
- *
- * Every method body below is a literal transcription of the vendored Java. The
- * operation order is the algorithm: Dekker's splitting constant and Knuth's
- * two-sum rely on IEEE 754 binary64 round-to-nearest-even and on `a * b + c`
- * never contracting into a fused multiply-add, which JavaScript never does. Do
- * not reorder, factor out subexpressions, or introduce `Math.fma`-like helpers.
+ * Method bodies transcribe the Java literally: the error-free transformations depend on
+ * the exact operation order and on no fused multiply-add, so do not reorder or refactor.
  *
  * @jts DD
  */
@@ -70,9 +64,7 @@ export class DD {
    * @jts DD#selfAdd(double)
    */
   selfAddDouble(y: number): DD {
-    // Java declares `double H, h, S, s, e, f;` up front; each is declared here at
-    // its first assignment instead, which `prefer-const` requires and which
-    // leaves the statement sequence and the arithmetic untouched.
+    // Locals are declared at first assignment (for `prefer-const`) rather than up front as in Java.
     const S = this.hi + y;
     const e = S - this.hi;
     let s = S - e;
@@ -115,11 +107,7 @@ export class DD {
    * @return this object, decreased by y
    * @jts DD#selfSubtract(DD)
    * @jts-deviate Java guards with `if (isNaN()) return this;` before delegating.
-   *   `isNaN()` is outside the ported subset, and the guard cannot change any
-   *   observable result here: within this subset a NaN `hi` always comes with a
-   *   NaN `lo` (`init` zeroes `lo`, and every `selfAdd`/`selfMultiply` step
-   *   propagates NaN into both components), so both paths leave `signum()`
-   *   returning 0 — which is also what Java's `signum()` documents for NaN.
+   *   It is unobservable here: NaN reaches both components, so `signum()` returns 0 either way.
    */
   selfSubtractDD(y: DD): DD {
     return this.selfAddDoubleDouble(-y.hi, -y.lo);
@@ -150,9 +138,7 @@ export class DD {
     C = this.hi * yhi;
     hy = c - hy;
     const ty = yhi - hy;
-    // Java parenthesises this as ((((hx*hy-C)+hx*ty)+tx*hy)+tx*ty)+(hi*ylo+lo*yhi).
-    // `+`/`-` are left-associative in both languages, so dropping the redundant
-    // groups (as Prettier does) leaves the evaluation order identical.
+    // Prettier drops Java's redundant left-associative parentheses; evaluation order is unchanged.
     c = hx * hy - C + hx * ty + tx * hy + tx * ty + (this.hi * ylo + this.lo * yhi);
     const zhi = C + c;
     hx = C - zhi;

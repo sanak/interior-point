@@ -45,15 +45,10 @@ export function locate(p: Coordinate, geom: Geometry): number {
 /**
  * @jts SimplePointInAreaLocator#locateInGeometry(Coordinate,Geometry)
  * @jts-deviate GeometryCollectionIterator — JTS walks a collection with a deep
- *   preorder iterator that yields the collection itself first (hence its
- *   `g2 != geom` guard) and then its children recursively. This function returns
- *   as soon as it sees anything other than EXTERIOR, so visiting a nested
- *   collection before its leaves cannot change the answer: plain recursion over
- *   children is equivalent, and no fifth Java file has to be vendored.
+ *   preorder iterator; plain recursion is equivalent because this returns on
+ *   the first non-EXTERIOR answer.
  * @jts-deviate MultiPolygon — JTS reaches it through
- *   `MultiPolygon extends GeometryCollection`, a supertype GeoJSON does not have,
- *   so it is matched directly. An empty member needs no guard here because
- *   `locatePointInPolygon` begins with an emptiness check.
+ *   `MultiPolygon extends GeometryCollection`, which GeoJSON lacks.
  */
 function locateInGeometry(p: Coordinate, geom: Geometry): number {
   if (geom.type === "Polygon") {
@@ -119,12 +114,8 @@ function locatePointInRing(p: Coordinate, ring: Coordinate[]): number {
 }
 
 /**
- * An instance-based point-in-area locator over one areal geometry.
- *
- * JTS's static `locate(Coordinate,Geometry)` and instance `locate(Coordinate)`
- * both keep the bare JTS name under the factory/getter rule — a static method sharing a name
- * with an instance method is a factory/getter pair, not an overload set. The
- * module-level function above is the static one.
+ * An instance-based point-in-area locator over one areal geometry. The static
+ * JTS `locate` is the module-level function above (factory/getter rule).
  *
  * @jts SimplePointInAreaLocator#SimplePointInAreaLocator(Geometry)
  */

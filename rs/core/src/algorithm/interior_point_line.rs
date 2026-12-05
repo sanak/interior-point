@@ -53,9 +53,7 @@ impl InteriorPointLine {
             // JTS's MultiLineString is a GeometryCollection; geo-types' is not.
             Geometry::MultiLineString(mls) => {
                 for ls in &mls.0 {
-                    // Stands in for the `geom.isEmpty()` guard JTS applies to
-                    // each child LineString on the way down; flattening the
-                    // recursion would lose it.
+                    // JTS's per-child `isEmpty()` guard.
                     if ls.0.is_empty() {
                         continue;
                     }
@@ -73,9 +71,7 @@ impl InteriorPointLine {
 
     /// @jts InteriorPointLine#addInterior(Coordinate[])
     fn add_interior_coordinates(&mut self, pts: &[Coord<f64>]) {
-        // JTS: `for (int i = 1; i < pts.length - 1; i++)`. Written as an
-        // iterator because `clippy::needless_range_loop` rejects the index
-        // form; `saturating_sub` reproduces Java's empty range for len < 2.
+        // JTS's `1..len-1` loop; `saturating_sub` keeps it empty for len < 2.
         for &pt in pts.iter().take(pts.len().saturating_sub(1)).skip(1) {
             self.add(pt);
         }
@@ -94,8 +90,7 @@ impl InteriorPointLine {
             // JTS's MultiLineString is a GeometryCollection; geo-types' is not.
             Geometry::MultiLineString(mls) => {
                 for ls in &mls.0 {
-                    // As above: JTS's recursion checks each child LineString
-                    // for emptiness. Without this, `pts[0]` below would panic.
+                    // JTS's per-child `isEmpty()` guard.
                     if ls.0.is_empty() {
                         continue;
                     }
@@ -119,8 +114,6 @@ impl InteriorPointLine {
 
     /// @jts InteriorPointLine#add(Coordinate)
     fn add(&mut self, point: Coord<f64>) {
-        // `centroid` is None only for an empty input, which returns from the
-        // traversals above before this is reachable.
         let dist = distance(
             point,
             self.centroid
@@ -139,8 +132,7 @@ impl InteriorPointLine {
 /// linear components.
 ///
 /// @jts InteriorPointLine#getInteriorPoint(Geometry)
-/// @jts-deviate module-level name — `get_interior_point` would collide with the
-///   same static factory in the other three modules.
+/// @jts-deviate module-level name (avoids colliding with the other modules' factories).
 pub(crate) fn interior_point_line(geom: &Geometry<f64>) -> Option<Coord<f64>> {
     let int_pt = InteriorPointLine::new(geom);
     int_pt.get_interior_point()

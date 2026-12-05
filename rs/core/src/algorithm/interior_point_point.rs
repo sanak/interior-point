@@ -39,8 +39,7 @@ impl InteriorPointPoint {
         }
         match geom {
             Geometry::Point(p) => self.add_coordinate(p.0),
-            // JTS's MultiPoint is a GeometryCollection and falls through to the
-            // collection branch there; geo-types' is not, so it is expanded here.
+            // geo-types' MultiPoint is not a GeometryCollection, so it is expanded here.
             Geometry::MultiPoint(mp) => {
                 for p in &mp.0 {
                     self.add_coordinate(p.0);
@@ -57,8 +56,6 @@ impl InteriorPointPoint {
 
     /// @jts InteriorPointPoint#add(Coordinate)
     fn add_coordinate(&mut self, point: Coord<f64>) {
-        // `centroid` is None only for an empty input, which returns from
-        // `add_geometry` before this is reachable.
         let dist = distance(
             point,
             self.centroid
@@ -86,8 +83,7 @@ impl InteriorPointPoint {
 /// puntal components.
 ///
 /// @jts InteriorPointPoint#getInteriorPoint(Geometry)
-/// @jts-deviate module-level name — `get_interior_point` would collide with the
-///   same static factory in the other three modules.
+/// @jts-deviate module-level name (avoids colliding with the other modules' factories).
 pub(crate) fn interior_point_point(geom: &Geometry<f64>) -> Option<Coord<f64>> {
     let int_pt = InteriorPointPoint::new(geom);
     int_pt.get_interior_point()

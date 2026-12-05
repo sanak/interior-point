@@ -49,8 +49,7 @@ export class InteriorPointLine {
       // JTS's MultiLineString is a GeometryCollection; GeoJSON's is not.
       case "MultiLineString":
         for (const c of geom.coordinates) {
-          // Stands in for the `geom.isEmpty()` guard JTS applies to each child
-          // LineString on the way down; flattening the recursion would lose it.
+          // JTS's per-child `isEmpty()` guard.
           if (c.length === 0) continue;
           this.addInteriorCoordinates(c);
         }
@@ -88,8 +87,7 @@ export class InteriorPointLine {
       // JTS's MultiLineString is a GeometryCollection; GeoJSON's is not.
       case "MultiLineString":
         for (const c of geom.coordinates) {
-          // As above: JTS's recursion checks each child LineString for
-          // emptiness. Without this, `pts[0]` below would be undefined.
+          // JTS's per-child `isEmpty()` guard.
           if (c.length === 0) continue;
           this.addEndpointsCoordinates(c);
         }
@@ -110,8 +108,7 @@ export class InteriorPointLine {
 
   /** @jts InteriorPointLine#add(Coordinate) */
   private add(point: Coordinate): void {
-    // `centroid` is null only for an empty input, which returns from the
-    // traversals above before this is reachable.
+    // `centroid` is null only for an empty input, which never reaches here.
     const dist = distance(point, this.centroid as Coordinate);
     if (dist < this.minDistance) {
       this.interiorPoint = [...point];
@@ -126,8 +123,7 @@ export class InteriorPointLine {
  * @param geom the geometry to compute
  * @return the computed interior point, or null if the geometry has no linear components
  * @jts InteriorPointLine#getInteriorPoint(Geometry)
- * @jts-deviate module-level name — `getInteriorPoint` would collide with the
- *   same static factory in the other three modules.
+ * @jts-deviate module-level name (avoids colliding with the other modules' factories).
  */
 export function interiorPointLine(geom: Geometry): Coordinate | null {
   const intPt = new InteriorPointLine(geom);

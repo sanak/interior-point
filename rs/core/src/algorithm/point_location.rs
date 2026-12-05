@@ -1,8 +1,7 @@
 //! Functions for locating points within basic geometric structures such as line
 //! segments, lines and rings.
 //!
-//! Only the ring half is ported: `isOnSegment` and both `isOnLine` overloads are
-//! linear predicates outside the point-in-polygon stack.
+//! Only the ring functions are ported.
 //!
 //! @jts PointLocation
 
@@ -18,8 +17,7 @@ use crate::geom::location::EXTERIOR;
 /// This function does *not* first check the point against the envelope of the
 /// ring.
 ///
-/// Nothing in the ported subset calls this: `SimplePointInAreaLocator` reaches
-/// for `locate_in_ring`. It is ported because `pin.json` names it in `portedMembers`.
+/// Unused, but ported because `pin.json` lists it in `portedMembers`.
 ///
 /// @jts PointLocation#isInRing(Coordinate,Coordinate[])
 #[allow(dead_code)]

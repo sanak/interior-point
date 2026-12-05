@@ -56,8 +56,7 @@ export class InteriorPointArea {
       case "Polygon":
         this.processPolygon(geom);
         break;
-      // JTS's MultiPolygon is a GeometryCollection and falls through to the
-      // collection branch there; GeoJSON's is not, so it is expanded here.
+      // GeoJSON's MultiPolygon is not a GeometryCollection, so it is expanded here.
       case "MultiPolygon":
         for (const coordinates of geom.coordinates) {
           this.processPolygon({ type: "Polygon", coordinates });
@@ -100,8 +99,7 @@ function avg(a: number, b: number): number {
  * @param geom the geometry to compute
  * @return the computed interior point, or null if the geometry has no polygonal components
  * @jts InteriorPointArea#getInteriorPoint(Geometry)
- * @jts-deviate module-level name — `getInteriorPoint` would collide with the
- *   same static factory in the other three modules.
+ * @jts-deviate module-level name (avoids colliding with the other modules' factories).
  */
 export function interiorPointArea(geom: Geometry): Coordinate | null {
   const intPt = new InteriorPointArea(geom);
@@ -118,13 +116,9 @@ export function interiorPointArea(geom: Geometry): Coordinate | null {
 export class InteriorPointPolygon {
   private polygon: Polygon;
   /**
-   * The shell's envelope, computed once and shared with
-   * {@link ScanLineYOrdinateFinder} and {@link InteriorPointPolygon#scanRing}.
+   * The shell's envelope, computed once and shared with the scan-line finder and `scanRing`.
    *
-   * @jts-deviate JTS's InteriorPointPolygon has no such field: it reads a cached
-   *   `getEnvelopeInternal()` from the geometry, so both readers get the value
-   *   for free. A GeoJSON Polygon cannot carry that cache, so the value is
-   *   computed here once and passed down.
+   * @jts-deviate stands in for JTS's cached `getEnvelopeInternal()`, which a GeoJSON Polygon cannot carry.
    */
   private shellEnvelope: Envelope;
   private interiorPointY: number;
@@ -139,8 +133,6 @@ export class InteriorPointPolygon {
    */
   constructor(polygon: Polygon) {
     this.polygon = polygon;
-    // JTS reads `poly.getEnvelopeInternal()`, which for a Polygon is the
-    // shell's envelope; `coordinates[0]` is that shell.
     this.shellEnvelope = envelopeInternal(polygon.coordinates[0]);
     this.interiorPointY = getScanLineY(polygon, this.shellEnvelope);
   }
@@ -189,9 +181,7 @@ export class InteriorPointPolygon {
 
   /**
    * @jts InteriorPointArea.InteriorPointPolygon#scanRing(LinearRing,List<Double>)
-   * @jts-deviate extra `env` parameter — JTS reads the ring's cached
-   *   `getEnvelopeInternal()`. A GeoJSON ring is a bare coordinate array and
-   *   cannot carry that cache, so the caller computes it and passes it in.
+   * @jts-deviate extra `env` parameter: a GeoJSON ring cannot cache its envelope.
    */
   private scanRing(ring: Coordinate[], env: Envelope, crossings: number[]): void {
     // skip rings which don't cross scan line
@@ -228,8 +218,7 @@ export class InteriorPointPolygon {
 
     assertTrue(0 === crossings.length % 2, "Interior Point robustness failure: odd number of scanline crossings");
 
-    // JTS sorts with Double::compare; JavaScript's default sort is
-    // lexicographic, so the numeric comparator is mandatory here.
+    // The default sort is lexicographic; the numeric comparator is mandatory.
     crossings.sort((a, b) => a - b);
     /*
      * Entries in crossings list are expected to occur in pairs representing a
@@ -349,10 +338,7 @@ export class ScanLineYOrdinateFinder {
 
   /**
    * @jts InteriorPointArea.ScanLineYOrdinateFinder#ScanLineYOrdinateFinder(Polygon)
-   * @jts-deviate extra `shellEnvelope` parameter — JTS reads the cached
-   *   `poly.getEnvelopeInternal()` here, which `InteriorPointPolygon` has
-   *   already computed. Passing it in is what keeps the shell from being
-   *   scanned twice.
+   * @jts-deviate extra `shellEnvelope` parameter, so the shell is not scanned twice.
    */
   constructor(poly: Polygon, shellEnvelope: Envelope) {
     this.poly = poly;
@@ -395,11 +381,7 @@ export class ScanLineYOrdinateFinder {
 
 /**
  * @jts InteriorPointArea.ScanLineYOrdinateFinder#getScanLineY(Polygon)
- * @jts-deviate module-level function — the factory/getter rule maps a static factory to a
- *   module level and the instance getter to a method; in Rust an associated
- *   function and a method of the same name would collide, so both languages
- *   place it here for symmetry. The extra `shellEnvelope` parameter forwards
- *   the value `InteriorPointPolygon` computed; see the constructor above.
+ * @jts-deviate module-level function (factory/getter rule); forwards `shellEnvelope`.
  */
 function getScanLineY(poly: Polygon, shellEnvelope: Envelope): number {
   const finder = new ScanLineYOrdinateFinder(poly, shellEnvelope);
