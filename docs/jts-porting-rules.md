@@ -182,15 +182,17 @@ breaks and delimiters (`/**`, `/*`, `//`), so a reviewer diffing a port against 
 sees only the differences the port requires. Trailing whitespace and indentation follow the
 formatter.
 
-Three departures are allowed:
+These departures are allowed:
 
 - **Language limits.** Rust has no block Javadoc convention and treats `/**` inside a function body
   as a misplaced doc comment, so Javadoc becomes `///` on Java's line breaks and an in-body `/**`
-  becomes `/*`.
+  becomes `/*`. Javadoc markup (`@param`, `{@link}`, HTML) stays as Java wrote it in both ports.
+- **Public surface.** The docs of the public functions listed in `AGENTS.md` are written for the
+  port's users, so they may differ from the Javadoc.
 - **Port-changed meaning.** A word may change where the port changes what it refers to: a Java type
   the port does not have, an overload, a member that was not ported.
-- **Unported content.** A sentence or list item about behaviour the port does not have may be
-  dropped.
+- **Unported content.** A sentence, list item or `@see` about behaviour or classes the port does
+  not have may be dropped, and so may `@author` and `@version`.
 
 Explanations the port adds go in a `@jts-adapter` or `@jts-deviate` tag or in a separate comment of
 their own, never inside the JTS text.
