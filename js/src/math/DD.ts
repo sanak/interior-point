@@ -1,3 +1,4 @@
+// Only the subset reachable from CGAlgorithmsDD.orientationIndex is ported.
 // Method bodies transcribe the Java literally: the error-free transformations depend on
 // the exact operation order and on no fused multiply-add, so do not reorder or refactor.
 /**

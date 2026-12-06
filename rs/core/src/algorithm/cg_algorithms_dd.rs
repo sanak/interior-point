@@ -2,6 +2,8 @@
 //!
 //! @jts CGAlgorithmsDD
 
+// Only the subset reachable from Orientation.isCCW is ported.
+
 use geo_types::Coord;
 
 use crate::math::dd::DD;

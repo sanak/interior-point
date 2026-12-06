@@ -209,7 +209,7 @@ impl Centroid {
     /// Adds the line segments defined by an array of coordinates
     /// to the linear centroid accumulators.
     ///
-    /// @param pts an array of {@link Coord}s
+    /// @param pts an array of {@link Coordinate}s
     /// @jts Centroid#addLineSegments(Coordinate[])
     fn add_line_segments(&mut self, pts: &[Coord<f64>]) {
         let mut line_len = 0.0;
@@ -233,7 +233,7 @@ impl Centroid {
     }
 
     /// Adds a point to the point centroid accumulator.
-    /// @param pt a {@link Coord}
+    /// @param pt a {@link Coordinate}
     /// @jts Centroid#addPoint(Coordinate)
     fn add_point(&mut self, pt: Coord<f64>) {
         self.pt_count += 1;

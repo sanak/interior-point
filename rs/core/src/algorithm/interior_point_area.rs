@@ -189,7 +189,7 @@ impl<'a> InteriorPointPolygon<'a> {
     /// @jts InteriorPointArea.InteriorPointPolygon#process()
     pub(crate) fn process(&mut self) {
         /*
-         * This results in returning a null Coordinate
+         * This results in returning a None Coordinate
          */
         let Some(&first) = self.polygon.exterior().0.first() else {
             return;
@@ -259,6 +259,7 @@ impl<'a> InteriorPointPolygon<'a> {
         }
 
         // TODO: is there a better way to verify the crossings are correct?
+        // Java's `% 2` is kept: `is_multiple_of` needs Rust 1.87, above the declared `rust-version`.
         assert!(
             crossings.len() % 2 == 0,
             "Interior Point robustness failure: odd number of scanline crossings"
@@ -323,7 +324,7 @@ impl<'a> InteriorPointPolygon<'a> {
     ///
     /// @param p0 an endpoint of the segment
     /// @param p1 an endpoint of the segment
-    /// @param y  the Y-ordinate of the horizontal line
+    /// @param Y  the Y-ordinate of the horizontal line
     /// @return
     /// @jts InteriorPointArea.InteriorPointPolygon#intersection(Coordinate,Coordinate,double)
     fn intersection(p0: Coord<f64>, p1: Coord<f64>, y: f64) -> f64 {
@@ -334,7 +335,7 @@ impl<'a> InteriorPointPolygon<'a> {
             return x0;
         }
 
-        // Assert: seg_dx is non-zero, due to previous equality test
+        // Assert: segDX is non-zero, due to previous equality test
         let seg_dx = x1 - x0;
         let seg_dy = p1.y - p0.y;
         let m = seg_dy / seg_dx;

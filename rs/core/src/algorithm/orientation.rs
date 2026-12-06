@@ -11,6 +11,8 @@
 //!
 //! @jts Orientation
 
+// Only the subset reachable from Centroid.addShell is ported.
+
 use geo_types::Coord;
 
 use crate::algorithm::cg_algorithms_dd::orientation_index_coordinate;

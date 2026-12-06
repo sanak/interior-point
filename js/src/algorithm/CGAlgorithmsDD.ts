@@ -8,6 +8,8 @@ import { DD } from "../math/DD.ts";
  * @jts CGAlgorithmsDD
  */
 
+// Only the subset reachable from Orientation.isCCW is ported.
+
 /**
  * Returns the index of the direction of the point {@code q} relative to
  * a vector specified by {@code p1-p2}.

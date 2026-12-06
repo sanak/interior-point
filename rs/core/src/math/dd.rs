@@ -1,44 +1,46 @@
-//! Method bodies transcribe the Java literally: the error-free transformations depend on
-//! the exact operation order and on no fused multiply-add, so do not reorder or refactor.
+//! Implements extended-precision floating-point numbers
+//! which maintain 106 bits (approximately 30 decimal digits) of precision.
+//! <p>
+//! A DoubleDouble uses a representation containing two double-precision values.
+//! A number x is represented as a pair of doubles, x.hi and x.lo,
+//! such that the number represented by x is x.hi + x.lo, where
+//! <pre>
+//!    |x.lo| &lt;= 0.5*ulp(x.hi)
+//! </pre>
+//! and ulp(y) means "unit in the last place of y".
+//! The basic arithmetic operations are implemented using
+//! convenient properties of IEEE-754 floating-point arithmetic.
+//! <p>
+//! The range of values which can be represented is the same as in IEEE-754.
+//! The precision of the representable numbers
+//! is twice as great as IEEE-754 double precision.
+//! <p>
+//! The correctness of the arithmetic algorithms relies on operations
+//! being performed with standard IEEE-754 double precision and rounding.
+//! <p>
+//! This implementation uses algorithms originally designed variously by
+//! Knuth, Kahan, Dekker, and Linnainmaa.
+//! Douglas Priest developed the first C implementation of these techniques.
+//! Other more recent C++ implementation are due to Keith M. Briggs and David Bailey et al.
+//!
+//! <h3>References</h3>
+//! <ul>
+//! <li>Priest, D., <i>Algorithms for Arbitrary Precision Floating Point Arithmetic</i>,
+//! in P. Kornerup and D. Matula, Eds., Proc. 10th Symposium on Computer Arithmetic,
+//! IEEE Computer Society Press, Los Alamitos, Calif., 1991.
+//! <li>Yozo Hida, Xiaoye S. Li and David H. Bailey,
+//! <i>Quad-Double Arithmetic: Algorithms, Implementation, and Application</i>,
+//! manuscript, Oct 2000; Lawrence Berkeley National Laboratory Report BNL-46996.
+//! <li>David Bailey, <i>High Precision Software Directory</i>;
+//! <tt>http://crd.lbl.gov/~dhbailey/mpdist/index.html</tt>
+//! </ul>
+//!
+//! @jts DD
 
-/// Implements extended-precision floating-point numbers
-/// which maintain 106 bits (approximately 30 decimal digits) of precision.
-/// <p>
-/// A DoubleDouble uses a representation containing two double-precision values.
-/// A number x is represented as a pair of doubles, x.hi and x.lo,
-/// such that the number represented by x is x.hi + x.lo, where
-/// <pre>
-///    |x.lo| &lt;= 0.5*ulp(x.hi)
-/// </pre>
-/// and ulp(y) means "unit in the last place of y".
-/// The basic arithmetic operations are implemented using
-/// convenient properties of IEEE-754 floating-point arithmetic.
-/// <p>
-/// The range of values which can be represented is the same as in IEEE-754.
-/// The precision of the representable numbers
-/// is twice as great as IEEE-754 double precision.
-/// <p>
-/// The correctness of the arithmetic algorithms relies on operations
-/// being performed with standard IEEE-754 double precision and rounding.
-/// <p>
-/// This implementation uses algorithms originally designed variously by
-/// Knuth, Kahan, Dekker, and Linnainmaa.
-/// Douglas Priest developed the first C implementation of these techniques.
-/// Other more recent C++ implementation are due to Keith M. Briggs and David Bailey et al.
-///
-/// <h3>References</h3>
-/// <ul>
-/// <li>Priest, D., <i>Algorithms for Arbitrary Precision Floating Point Arithmetic</i>,
-/// in P. Kornerup and D. Matula, Eds., Proc. 10th Symposium on Computer Arithmetic,
-/// IEEE Computer Society Press, Los Alamitos, Calif., 1991.
-/// <li>Yozo Hida, Xiaoye S. Li and David H. Bailey,
-/// <i>Quad-Double Arithmetic: Algorithms, Implementation, and Application</i>,
-/// manuscript, Oct 2000; Lawrence Berkeley National Laboratory Report BNL-46996.
-/// <li>David Bailey, <i>High Precision Software Directory</i>;
-/// <tt>http://crd.lbl.gov/~dhbailey/mpdist/index.html</tt>
-/// </ul>
-///
-/// @jts DD
+// Only the subset reachable from CGAlgorithmsDD.orientationIndex is ported.
+// Method bodies transcribe the Java literally: the error-free transformations depend on
+// the exact operation order and on no fused multiply-add, so do not reorder or refactor.
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DD {
     /// The high-order component of the double-double precision value.

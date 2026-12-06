@@ -17,6 +17,8 @@ import { orientationIndexCoordinate } from "./CGAlgorithmsDD.ts";
  * @jts Orientation
  */
 
+// Only the subset reachable from Centroid.addShell is ported.
+
 /**
  * A value that indicates an orientation of clockwise, or a right turn.
  * @jts Orientation#CLOCKWISE

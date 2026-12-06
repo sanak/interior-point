@@ -1,5 +1,3 @@
-//! Ports `InteriorPoint.java`.
-//!
 //! Computes an interior point of a <code>{@link Geometry}</code>.
 //! An interior point is guaranteed to lie in the interior of the Geometry,
 //! if it possible to calculate such a point exactly.
@@ -41,7 +39,7 @@ use crate::geometry_adapter::{dimension, is_geometry_empty};
 /// - **Dimension 2** (Polygon/MultiPolygon) — the point is in the interior of
 ///   the widest scan-line section.
 /// - **Dimension 1** (LineString/MultiLineString) — the point is the interior
-///   vertex closest to the centroid.
+///   or boundary vertex closest to the centroid.
 /// - **Dimension 0** (Point/MultiPoint) — the point is the point closest to
 ///   the centroid.
 ///
