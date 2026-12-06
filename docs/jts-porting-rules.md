@@ -185,17 +185,22 @@ formatter.
 These departures are allowed:
 
 - **Language limits.** Rust has no block Javadoc convention and treats `/**` inside a function body
-  as a misplaced doc comment, so Javadoc becomes `///` on Java's line breaks and an in-body `/**`
-  becomes `/*`. Javadoc markup (`@param`, `{@link}`, HTML) stays as Java wrote it in both ports.
+  as a misplaced doc comment. A class's Javadoc becomes the module's `//!` doc and a member's
+  becomes `///`, both on Java's line breaks, and an in-body `/**` becomes `/*`. Javadoc markup
+  (`@param`, `{@link}`, HTML) stays as Java wrote it in both ports; a line rustdoc would read as
+  Markdown, such as one starting with `- `, gets a backslash escape.
 - **Public surface.** The docs of the public functions listed in `AGENTS.md` are written for the
   port's users, so they may differ from the Javadoc.
-- **Port-changed meaning.** A word may change where the port changes what it refers to: a Java type
-  the port does not have, an overload, a member that was not ported.
-- **Unported content.** A sentence, list item or `@see` about behaviour or classes the port does
-  not have may be dropped, and so may `@author` and `@version`.
+- **`null`.** Rust has no null, so Java's `null` reads `None` there. Nothing else is renamed:
+  identifiers and type names stay as Java wrote them (`scanY`, `segDX`, `Coordinate`), even where
+  the port spells them differently.
+- **Unported content.** A sentence, list item, `@see` or `@throws` about behaviour or classes the
+  port does not have may be dropped, and so may `@author`, `@version` and commented-out Java code.
 
-Explanations the port adds go in a `@jts-adapter` or `@jts-deviate` tag or in a separate comment of
-their own, never inside the JTS text.
+JTS text keeps what it says, dated remarks such as `MD - 9 Aug 2010` included; the `AGENTS.md`
+guidance that history belongs in commit messages applies to comments the port writes. Explanations
+the port adds go in a `@jts-adapter` or `@jts-deviate` tag or in a separate comment of their own,
+never inside the JTS text.
 
 ## The structure rule
 
