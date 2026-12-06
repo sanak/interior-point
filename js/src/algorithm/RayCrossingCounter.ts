@@ -4,25 +4,38 @@ import { BOUNDARY, EXTERIOR, INTERIOR } from "../geom/Location.ts";
 import { COLLINEAR, LEFT, index } from "./Orientation.ts";
 
 /**
- * Counts the number of segments crossed by a horizontal ray extending to the
- * right from a given point, in an incremental fashion. This can be used to
- * determine whether a point lies in a polygonal geometry. The class determines
- * the situation where the point lies exactly on a segment. When being used for
- * Point-In-Polygon determination, this case allows short-circuiting the
- * evaluation.
- *
+ * Counts the number of segments crossed by a horizontal ray extending to the right
+ * from a given point, in an incremental fashion.
+ * This can be used to determine whether a point lies in a {@link Polygonal} geometry.
+ * The class determines the situation where the point lies exactly on a segment.
+ * When being used for Point-In-Polygon determination, this case allows short-circuiting
+ * the evaluation.
+ * <p>
  * This class handles polygonal geometries with any number of shells and holes.
  * The orientation of the shell and hole rings is unimportant.
- *
- * This implementation uses the extended-precision orientation test, to provide
- * maximum robustness and consistency within other algorithms.
+ * In order to compute a correct location for a given polygonal geometry,
+ * it is essential that <b>all</b> segments are counted which
+ * <ul>
+ * <li>touch the ray
+ * <li>lie in in any ring which may contain the point
+ * </ul>
+ * The only exception is when the point-on-segment situation is detected, in which
+ * case no further processing is required.
+ * The implication of the above rule is that segments
+ * which can be a priori determined to <i>not</i> touch the ray
+ * (i.e. by a test of their bounding box or Y-extent)
+ * do not need to be counted.  This allows for optimization by indexing.
+ * <p>
+ * This implementation uses the extended-precision orientation test,
+ * to provide maximum robustness and consistency within
+ * other algorithms.
  *
  * @jts RayCrossingCounter
  */
 export class RayCrossingCounter {
   /**
-   * Determines the Location of a point in a ring. This method is an exemplar of
-   * how to use this class.
+   * Determines the {@link Location} of a point in a ring.
+   * This method is an exemplar of how to use this class.
    *
    * @param p the point to test
    * @param ring an array of Coordinates forming a ring
@@ -54,7 +67,7 @@ export class RayCrossingCounter {
   }
 
   /**
-   * Counts a segment.
+   * Counts a segment
    *
    * @param p1 an endpoint of the segment
    * @param p2 another endpoint of the segment
@@ -90,12 +103,16 @@ export class RayCrossingCounter {
       }
       return;
     }
-    /*
+    /**
      * Evaluate all non-horizontal segments which cross a horizontal ray to the
      * right of the test pt. To avoid double-counting shared vertices, we use the
      * convention that
-     *  - an upward edge includes its starting endpoint, and excludes its final endpoint
-     *  - a downward edge excludes its starting endpoint, and includes its final endpoint
+     * <ul>
+     * <li>an upward edge includes its starting endpoint, and excludes its
+     * final endpoint
+     * <li>a downward edge excludes its starting endpoint, and includes its
+     * final endpoint
+     * </ul>
      */
     if ((p1[1] > this.p[1] && p2[1] <= this.p[1]) || (p2[1] > this.p[1] && p1[1] <= this.p[1])) {
       let orient = index(p1, p2, this.p);
@@ -126,9 +143,10 @@ export class RayCrossingCounter {
 
   /**
    * Reports whether the point lies exactly on one of the supplied segments.
-   * This method may be called at any time as segments are processed. If the
-   * result of this method is true, no further segments need be supplied, since
-   * the result will never change again.
+   * This method may be called at any time as segments are processed.
+   * If the result of this method is <tt>true</tt>,
+   * no further segments need be supplied, since the result
+   * will never change again.
    *
    * @return true if the point lies exactly on a segment
    * @jts RayCrossingCounter#isOnSegment()
@@ -138,11 +156,12 @@ export class RayCrossingCounter {
   }
 
   /**
-   * Gets the Location of the point relative to the ring, polygon or
-   * multipolygon from which the processed segments were provided.
-   *
-   * This method only determines the correct location if all relevant segments
-   * have been processed.
+   * Gets the {@link Location} of the point relative to
+   * the ring, polygon
+   * or multipolygon from which the processed segments were provided.
+   * <p>
+   * This method only determines the correct location
+   * if <b>all</b> relevant segments must have been processed.
    *
    * @return the Location of the point
    * @jts RayCrossingCounter#getLocation()
@@ -159,11 +178,12 @@ export class RayCrossingCounter {
   }
 
   /**
-   * Tests whether the point lies in or on the ring, polygon or multipolygon from
-   * which the processed segments were provided.
-   *
-   * This method only determines the correct location if all relevant segments
-   * have been processed.
+   * Tests whether the point lies in or on
+   * the ring, polygon
+   * or multipolygon from which the processed segments were provided.
+   * <p>
+   * This method only determines the correct location
+   * if <b>all</b> relevant segments must have been processed.
    *
    * @return true if the point lies in or on the supplied polygon
    * @jts RayCrossingCounter#isPointInPolygon()
