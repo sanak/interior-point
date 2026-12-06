@@ -1,5 +1,28 @@
 //! Ports `InteriorPoint.java`.
 //!
+//! Computes an interior point of a <code>{@link Geometry}</code>.
+//! An interior point is guaranteed to lie in the interior of the Geometry,
+//! if it possible to calculate such a point exactly.
+//! Otherwise, the point may lie on the boundary of the geometry.
+//! For collections the interior point is computed for the collection of
+//! non-empty elements of highest dimension.
+//! The interior point of an empty geometry is <code>None</code>.
+//!
+//! <h2>Algorithm</h2>
+//! The point is chosen to be "close to the center" of the geometry.
+//! The location depends on the dimension of the input:
+//!
+//! <ul>
+//! <li><b>Dimension 2</b> - the interior point is constructed in the middle of the longest interior segment
+//! of a line bisecting the area.
+//!
+//! <li><b>Dimension 1</b> - the interior point is the interior or boundary vertex closest to the centroid.
+//!
+//! <li><b>Dimension 0</b> - the point is the point closest to the centroid.
+//! </ul>
+//!
+//! @see Centroid
+//!
 //! @jts InteriorPoint
 
 use geo_types::{Coord, Geometry};
