@@ -1,5 +1,7 @@
 // The README doubles as the crate docs, so its Rust blocks run as doctests.
 #![doc = include_str!("../README.md")]
+// JTS Javadoc is copied verbatim (see the comment rule), including its unclosed `<p>` and `<li>`.
+#![allow(rustdoc::invalid_html_tags)]
 
 mod algorithm;
 mod centroid_first_interior_point;
