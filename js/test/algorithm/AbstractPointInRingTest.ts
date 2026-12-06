@@ -323,4 +323,16 @@ describe("SimplePointInAreaLocator#locate — beyond the shared cases", () => {
     // The fast path in locate(), before locateInGeometry is reached at all.
     assert.equal(locate([1000, 1000], withHole), EXTERIOR);
   });
+
+  it("locates a point with a NaN ordinate as JTS does", () => {
+    // Expected values are JTS's own answers. The envelope test lets a NaN
+    // ordinate through, so these come from RayCrossingCounter.
+    const square = parseWkt("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
+    assert.equal(locate([NaN, 5], square), BOUNDARY);
+    assert.equal(locate([NaN, 0], square), BOUNDARY);
+    assert.equal(locate([NaN, 10], square), EXTERIOR);
+    assert.equal(locate([NaN, 20], square), EXTERIOR);
+    assert.equal(locate([5, NaN], square), EXTERIOR);
+    assert.equal(locate([NaN, NaN], square), EXTERIOR);
+  });
 });

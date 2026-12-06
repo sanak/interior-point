@@ -143,6 +143,19 @@ describe("envelopeIntersectsCoordinate", () => {
 
   it("rejects every point when the envelope is empty", () => {
     assert.equal(envelopeIntersectsCoordinate(envelopeInternal([]), [0, 0]), false);
+    assert.equal(envelopeIntersectsCoordinate(envelopeInternal([]), [NaN, NaN]), false);
+  });
+
+  // JTS tests for being outside, so a NaN ordinate never rules a point out.
+  it("accepts a NaN ordinate when the other ordinate is in range, as JTS does", () => {
+    assert.equal(envelopeIntersectsCoordinate(env, [NaN, 2]), true);
+    assert.equal(envelopeIntersectsCoordinate(env, [5, NaN]), true);
+    assert.equal(envelopeIntersectsCoordinate(env, [NaN, NaN]), true);
+  });
+
+  it("rejects a NaN ordinate when the other ordinate is out of range", () => {
+    assert.equal(envelopeIntersectsCoordinate(env, [NaN, 5]), false);
+    assert.equal(envelopeIntersectsCoordinate(env, [20, NaN]), false);
   });
 });
 

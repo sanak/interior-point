@@ -32,7 +32,8 @@ pub enum Verification {
     OnGeometry,
     /// The point lies outside the geometry.
     OffGeometry,
-    /// No point, no geometry, or a geometry whose every element is empty.
+    /// No point, a point with a non-finite ordinate, no geometry, or a geometry
+    /// whose every element is empty.
     Unverifiable,
 }
 
@@ -50,7 +51,8 @@ impl fmt::Display for Verification {
 
 /// Reports where `point` sits relative to `geometry`.
 ///
-/// A `None` on either side is `Unverifiable`. Dispatch is on
+/// A `None` on either side, or a point whose x or y is not finite, is
+/// `Unverifiable`. Dispatch is on
 /// `dimension_non_empty`, as in `interior_point`, not on `dimension`: they differ
 /// when a collection holds an empty element of higher dimension.
 pub fn verify_interior_point(
@@ -60,6 +62,10 @@ pub fn verify_interior_point(
     let (Some(point), Some(geometry)) = (point, geometry) else {
         return Verification::Unverifiable;
     };
+    // A non-finite point is no location, so any locator answer for it would be noise.
+    if !point.x.is_finite() || !point.y.is_finite() {
+        return Verification::Unverifiable;
+    }
     let dim = dimension_non_empty(geometry);
     if dim < 0 {
         return Verification::Unverifiable;
@@ -218,6 +224,28 @@ mod tests {
             verify_interior_point(None, None),
             Verification::Unverifiable
         );
+    }
+
+    #[test]
+    fn reports_unverifiable_for_a_point_with_a_non_finite_ordinate() {
+        let square = polygon(&[(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0), (0.0, 0.0)]);
+        let line = Geometry::LineString(LineString::from(vec![(0.0, 0.0), (10.0, 10.0)]));
+        let point = Geometry::Point(Point::new(5.0, 5.0));
+        for (x, y) in [
+            (f64::NAN, 5.0),
+            (5.0, f64::NAN),
+            (f64::NAN, f64::NAN),
+            (f64::INFINITY, 5.0),
+            (5.0, f64::NEG_INFINITY),
+        ] {
+            for geometry in [&square, &line, &point] {
+                assert_eq!(
+                    verify_interior_point(Some(Coord { x, y }), Some(geometry)),
+                    Verification::Unverifiable,
+                    "({x}, {y}) against {geometry:?}"
+                );
+            }
+        }
     }
 
     #[test]

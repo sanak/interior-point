@@ -59,12 +59,12 @@ Checks a point against the geometry it was computed from, using a point-in-polyg
 
 **Returns:** `Verification` — one of four outcomes:
 
-| Value                       | Reached when                                                                                   |
-| --------------------------- | ---------------------------------------------------------------------------------------------- |
-| `Verification.Interior`     | an area geometry, and the point lies inside it                                                 |
-| `Verification.OnGeometry`   | the point lies on the boundary of an area geometry, or is a vertex of a line or point geometry |
-| `Verification.OffGeometry`  | the point lies outside an area geometry, or matches no vertex of a line or point geometry      |
-| `Verification.Unverifiable` | `point` is `null`, `geometry` is `null`, or every element of `geometry` is empty               |
+| Value                       | Reached when                                                                                                |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Verification.Interior`     | an area geometry, and the point lies inside it                                                              |
+| `Verification.OnGeometry`   | the point lies on the boundary of an area geometry, or is a vertex of a line or point geometry              |
+| `Verification.OffGeometry`  | the point lies outside an area geometry, or matches no vertex of a line or point geometry                   |
+| `Verification.Unverifiable` | `point` is `null` or has a non-finite x or y, `geometry` is `null`, or every element of `geometry` is empty |
 
 ```typescript
 import { interiorPoint, verifyInteriorPoint, Verification } from "interior-point";

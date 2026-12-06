@@ -36,7 +36,8 @@ export enum Verification {
 /**
  * Checks a computed interior point against the geometry it came from.
  *
- * A null on either side is `Unverifiable`. Dispatch is on `dimensionNonEmpty`,
+ * A null on either side, or a point whose x or y is not finite, is
+ * `Unverifiable`. Dispatch is on `dimensionNonEmpty`,
  * as in `interiorPoint`, not on `dimension`: they differ when a collection holds
  * an empty element of higher dimension.
  *
@@ -47,6 +48,8 @@ export enum Verification {
  */
 export function verifyInteriorPoint(point: Coordinate | null, geometry: Geometry | null): Verification {
   if (point === null || geometry === null) return Verification.Unverifiable;
+  // A non-finite point is no location, so any locator answer for it would be noise.
+  if (!Number.isFinite(point[0]) || !Number.isFinite(point[1])) return Verification.Unverifiable;
 
   const dim = dimensionNonEmpty(geometry);
   // Every element is empty.

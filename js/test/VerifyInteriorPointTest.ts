@@ -194,6 +194,24 @@ describe("verifyInteriorPoint - unverifiable", () => {
     assert.equal(verifyInteriorPoint(interiorPoint(mls), mls), Verification.Unverifiable);
   });
 
+  it("reports unverifiable for a point with a non-finite ordinate", () => {
+    for (const point of [
+      [NaN, 5],
+      [5, NaN],
+      [NaN, NaN],
+      [Infinity, 5],
+      [5, -Infinity],
+    ]) {
+      assert.equal(verifyInteriorPoint(point, SQUARE), Verification.Unverifiable, `${point} in SQUARE`);
+      assert.equal(verifyInteriorPoint(point, LINE), Verification.Unverifiable, `${point} on LINE`);
+      assert.equal(verifyInteriorPoint(point, POINT), Verification.Unverifiable, `${point} on POINT`);
+    }
+  });
+
+  it("checks only x and y for finiteness", () => {
+    assert.equal(verifyInteriorPoint([5, 5, NaN], SQUARE), Verification.Interior);
+  });
+
   it("reports unverifiable when every element is empty, even with a fabricated point", () => {
     const emptyCollection: Geometry = { type: "GeometryCollection", geometries: [] };
     assert.equal(verifyInteriorPoint([0, 0], emptyCollection), Verification.Unverifiable);

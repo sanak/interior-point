@@ -441,4 +441,18 @@ mod simple_point_in_area_locator_test {
             EXTERIOR
         );
     }
+
+    #[test]
+    fn locates_a_point_with_a_nan_ordinate_as_jts_does() {
+        // Expected values are JTS's own answers. The envelope test lets a NaN
+        // ordinate through, so these come from RayCrossingCounter.
+        let square = parse_geometry("POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))");
+        let at = |x: f64, y: f64| locate(Coord { x, y }, &square);
+        assert_eq!(at(f64::NAN, 5.0), BOUNDARY);
+        assert_eq!(at(f64::NAN, 0.0), BOUNDARY);
+        assert_eq!(at(f64::NAN, 10.0), EXTERIOR);
+        assert_eq!(at(f64::NAN, 20.0), EXTERIOR);
+        assert_eq!(at(5.0, f64::NAN), EXTERIOR);
+        assert_eq!(at(f64::NAN, f64::NAN), EXTERIOR);
+    }
 }

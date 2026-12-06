@@ -92,10 +92,15 @@ export function envelopeInternalGeometry(geometry: Geometry): Envelope {
 /**
  * Tests whether an envelope contains a point, boundary included.
  *
+ * Written as a test for being outside, as in JTS, so a NaN ordinate does not by
+ * itself put the point outside.
+ *
  * @jts-adapter Envelope.intersects(Coordinate)
  */
 export function envelopeIntersectsCoordinate(env: Envelope, p: Coordinate): boolean {
-  return p[0] >= env.minX && p[0] <= env.maxX && p[1] >= env.minY && p[1] <= env.maxY;
+  // Envelope.isNull(): the empty envelope runs from +Infinity down to -Infinity.
+  if (env.maxX < env.minX) return false;
+  return !(p[0] > env.maxX || p[0] < env.minX || p[1] > env.maxY || p[1] < env.minY);
 }
 
 /**

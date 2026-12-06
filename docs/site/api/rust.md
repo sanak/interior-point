@@ -55,12 +55,12 @@ Checks a point against the geometry it was computed from, using a point-in-polyg
 
 **Returns:** `Verification` — one of four outcomes:
 
-| Value                        | Reached when                                                                                   |
-| ---------------------------- | ---------------------------------------------------------------------------------------------- |
-| `Verification::Interior`     | an area geometry, and the point lies inside it                                                 |
-| `Verification::OnGeometry`   | the point lies on the boundary of an area geometry, or is a vertex of a line or point geometry |
-| `Verification::OffGeometry`  | the point lies outside an area geometry, or matches no vertex of a line or point geometry      |
-| `Verification::Unverifiable` | `point` is `None`, `geometry` is `None`, or every element of `geometry` is empty               |
+| Value                        | Reached when                                                                                                |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `Verification::Interior`     | an area geometry, and the point lies inside it                                                              |
+| `Verification::OnGeometry`   | the point lies on the boundary of an area geometry, or is a vertex of a line or point geometry              |
+| `Verification::OffGeometry`  | the point lies outside an area geometry, or matches no vertex of a line or point geometry                   |
+| `Verification::Unverifiable` | `point` is `None` or has a non-finite x or y, `geometry` is `None`, or every element of `geometry` is empty |
 
 Compare the outcome against the variant you mean. `OffGeometry` and `Unverifiable` are not the same thing — `OffGeometry` is a failed check, `Unverifiable` the absence of one — which is why the CLI leaves an unverifiable record at exit code 0. The `Display` output is the four kebab-case strings `interior`, `on-geometry`, `off-geometry` and `unverifiable`, which is what the CLI prints.
 

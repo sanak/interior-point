@@ -93,11 +93,14 @@ pub(crate) fn envelope_internal_geometry(geometry: &Geometry<f64>) -> Option<Rec
 /// Tests whether an envelope contains a point, boundary included. `None` is the
 /// empty envelope and intersects nothing.
 ///
+/// Written as a test for being outside, as in JTS, so a NaN ordinate does not by
+/// itself put the point outside.
+///
 /// @jts-adapter Envelope.intersects(Coordinate)
 pub(crate) fn envelope_intersects_coordinate(env: Option<Rect<f64>>, p: Coord<f64>) -> bool {
     match env {
         None => false,
-        Some(r) => p.x >= r.min().x && p.x <= r.max().x && p.y >= r.min().y && p.y <= r.max().y,
+        Some(r) => !(p.x > r.max().x || p.x < r.min().x || p.y > r.max().y || p.y < r.min().y),
     }
 }
 
@@ -379,6 +382,25 @@ mod tests {
             None,
             Coord { x: 0.0, y: 0.0 }
         ));
+        assert!(!envelope_intersects_coordinate(
+            None,
+            Coord {
+                x: f64::NAN,
+                y: f64::NAN
+            }
+        ));
+    }
+
+    // JTS tests for being outside, so a NaN ordinate never rules a point out.
+    #[test]
+    fn treats_a_nan_ordinate_as_jts_does() {
+        let env = envelope_internal(&[Coord { x: 0.0, y: 0.0 }, Coord { x: 10.0, y: 4.0 }]);
+        let at = |x: f64, y: f64| envelope_intersects_coordinate(env, Coord { x, y });
+        assert!(at(f64::NAN, 2.0));
+        assert!(at(5.0, f64::NAN));
+        assert!(at(f64::NAN, f64::NAN));
+        assert!(!at(f64::NAN, 5.0));
+        assert!(!at(20.0, f64::NAN));
     }
 
     #[test]
