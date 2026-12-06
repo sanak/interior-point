@@ -14,10 +14,14 @@ export class DD {
    */
   private static readonly SPLIT = 134217729.0; // 2^27+1, for IEEE double
 
-  /** The high-order component of the double-double precision value. */
+  /**
+   * The high-order component of the double-double precision value.
+   */
   private hi = 0.0;
 
-  /** The low-order component of the double-double precision value. */
+  /**
+   * The low-order component of the double-double precision value.
+   */
   private lo = 0.0;
 
   /**

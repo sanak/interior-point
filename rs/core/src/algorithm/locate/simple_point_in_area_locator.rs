@@ -23,7 +23,9 @@ pub(crate) fn locate(p: Coord<f64>, geom: &Geometry<f64>) -> i32 {
     if is_geometry_empty(geom) {
         return EXTERIOR;
     }
-    // Do a fast check against the geometry envelope first
+    /*
+     * Do a fast check against the geometry envelope first
+     */
     if !envelope_intersects_coordinate(envelope_internal_geometry(geom), p) {
         return EXTERIOR;
     }

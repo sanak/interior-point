@@ -96,7 +96,9 @@ pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
     let mut i_up_hi = 0;
     for i in 1..=n_pts {
         let py = ring[i].y;
-        // If segment is upwards and endpoint is higher, record it
+        /*
+         * If segment is upwards and endpoint is higher, record it
+         */
         if py > prev_y && py >= up_hi_pt.y {
             up_hi_pt = ring[i];
             i_up_hi = i;
@@ -104,7 +106,9 @@ pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
         }
         prev_y = py;
     }
-    // Check if ring is flat and return default value if so
+    /*
+     * Check if ring is flat and return default value if so
+     */
     if i_up_hi == 0 {
         return false;
     }
@@ -148,12 +152,16 @@ pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
             return false;
         }
 
-        // It can happen that the top segments are coincident. This is an
-        // invalid ring, which cannot be computed correctly. In this case the
-        // orientation is 0, and the result is false.
+        /*
+         * It can happen that the top segments are coincident.
+         * This is an invalid ring, which cannot be computed correctly.
+         * In this case the orientation is 0, and the result is false.
+         */
         index(up_low_pt, up_hi_pt, down_low_pt) == COUNTERCLOCKWISE
     } else {
-        // Flat cap - direction of flat top determines orientation
+        /*
+         * Flat cap - direction of flat top determines orientation
+         */
         let del_x = down_hi_pt.x - up_hi_pt.x;
         del_x < 0.0
     }

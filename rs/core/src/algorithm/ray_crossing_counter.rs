@@ -18,7 +18,7 @@ use crate::geom::location::{BOUNDARY, EXTERIOR, INTERIOR};
 pub(crate) struct RayCrossingCounter {
     p: Coord<f64>,
     crossing_count: i32,
-    /// true if the test point lies on an input segment
+    // true if the test point lies on an input segment
     is_point_on_segment: bool,
 }
 
@@ -61,8 +61,10 @@ impl RayCrossingCounter {
     ///
     /// @jts RayCrossingCounter#countSegment(Coordinate,Coordinate)
     pub(crate) fn count_segment(&mut self, p1: Coord<f64>, p2: Coord<f64>) {
-        // For each segment, check if it crosses a horizontal ray running from
-        // the test point in the positive x direction.
+        /*
+         * For each segment, check if it crosses
+         * a horizontal ray running from the test point in the positive x direction.
+         */
 
         // check if the segment is strictly to the left of the test point
         if p1.x < self.p.x && p2.x < self.p.x {
@@ -74,8 +76,10 @@ impl RayCrossingCounter {
             self.is_point_on_segment = true;
             return;
         }
-        // For horizontal segments, check if the point is on the segment.
-        // Otherwise, horizontal segments are not counted.
+        /*
+         * For horizontal segments, check if the point is on the segment.
+         * Otherwise, horizontal segments are not counted.
+         */
         if p1.y == self.p.y && p2.y == self.p.y {
             let mut minx = p1.x;
             let mut maxx = p2.x;
@@ -136,7 +140,8 @@ impl RayCrossingCounter {
             return BOUNDARY;
         }
 
-        // The point is in the interior of the ring if the number of X-crossings is odd.
+        // The point is in the interior of the ring if the number of X-crossings is
+        // odd.
         if (self.crossing_count % 2) == 1 {
             return INTERIOR;
         }

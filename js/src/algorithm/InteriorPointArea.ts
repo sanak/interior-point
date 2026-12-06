@@ -164,10 +164,14 @@ export class InteriorPointPolygon {
    * @jts InteriorPointArea.InteriorPointPolygon#process()
    */
   process(): void {
-    // This results in returning a null Coordinate
+    /**
+     * This results in returning a null Coordinate
+     */
     if (isGeometryEmpty(this.polygon)) return;
 
-    // set default interior point in case polygon has zero area
+    /**
+     * set default interior point in case polygon has zero area
+     */
     this.interiorPoint = [...this.polygon.coordinates[0][0]];
 
     const crossings: number[] = [];

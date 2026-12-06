@@ -61,9 +61,9 @@ export class RayCrossingCounter {
    * @jts RayCrossingCounter#countSegment(Coordinate,Coordinate)
    */
   countSegment(p1: Coordinate, p2: Coordinate): void {
-    /*
-     * For each segment, check if it crosses a horizontal ray running from the
-     * test point in the positive x direction.
+    /**
+     * For each segment, check if it crosses
+     * a horizontal ray running from the test point in the positive x direction.
      */
 
     // check if the segment is strictly to the left of the test point
@@ -74,7 +74,7 @@ export class RayCrossingCounter {
       this.isPointOnSegment = true;
       return;
     }
-    /*
+    /**
      * For horizontal segments, check if the point is on the segment.
      * Otherwise, horizontal segments are not counted.
      */
@@ -150,7 +150,8 @@ export class RayCrossingCounter {
   getLocation(): number {
     if (this.isPointOnSegment) return BOUNDARY;
 
-    // The point is in the interior of the ring if the number of X-crossings is odd.
+    // The point is in the interior of the ring if the number of X-crossings is
+    // odd.
     if (this.crossingCount % 2 === 1) {
       return INTERIOR;
     }

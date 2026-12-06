@@ -104,15 +104,21 @@ impl Centroid {
         // effective dimension (e.g. areas may degenerate to lines or points).
         let mut cent = Coord { x: 0.0, y: 0.0 };
         if self.areasum2.abs() > 0.0 {
-            // Input contains areal geometry
+            /*
+             * Input contains areal geometry
+             */
             cent.x = self.cg3.x / 3.0 / self.areasum2;
             cent.y = self.cg3.y / 3.0 / self.areasum2;
         } else if self.total_length > 0.0 {
-            // Input contains lineal geometry
+            /*
+             * Input contains lineal geometry
+             */
             cent.x = self.line_cent_sum.x / self.total_length;
             cent.y = self.line_cent_sum.y / self.total_length;
         } else if self.pt_count > 0 {
-            // Input contains puntal geometry only
+            /*
+             * Input contains puntal geometry only
+             */
             cent.x = self.pt_cent_sum.x / f64::from(self.pt_count);
             cent.y = self.pt_cent_sum.y / f64::from(self.pt_count);
         } else {

@@ -95,7 +95,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
   // return default value if ring is flat
   if (nPts < 3) return false;
 
-  /*
+  /**
    * Find first highest point after a lower point, if one exists
    * (e.g. a rising segment)
    * If one does not exist, hiIndex will remain 0
@@ -109,7 +109,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
   let iUpHi = 0;
   for (let i = 1; i <= nPts; i++) {
     const py = ring[i][1];
-    /*
+    /**
      * If segment is upwards and endpoint is higher, record it
      */
     if (py > prevY && py >= upHiPt[1]) {
@@ -119,12 +119,12 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
     }
     prevY = py;
   }
-  /*
+  /**
    * Check if ring is flat and return default value if so
    */
   if (iUpHi === 0) return false;
 
-  /*
+  /**
    * Find the next lower point after the high point
    * (e.g. a falling segment).
    * This must exist since ring is not flat.
@@ -138,7 +138,7 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
   const iDownHi = iDownLow > 0 ? iDownLow - 1 : nPts - 1;
   const downHiPt = ring[iDownHi];
 
-  /*
+  /**
    * Two cases can occur:
    * 1) the hiPt and the downPrevPt are the same.
    *    This is the general position case of a "pointed cap".
@@ -160,14 +160,14 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
       return false;
     }
 
-    /*
+    /**
      * It can happen that the top segments are coincident.
      * This is an invalid ring, which cannot be computed correctly.
      * In this case the orientation is 0, and the result is false.
      */
     return index(upLowPt, upHiPt, downLowPt) === COUNTERCLOCKWISE;
   } else {
-    /*
+    /**
      * Flat cap - direction of flat top determines orientation
      */
     const delX = downHiPt[0] - upHiPt[0];

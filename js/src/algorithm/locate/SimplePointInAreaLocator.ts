@@ -34,7 +34,7 @@ import { locateInRing } from "../PointLocation.ts";
  */
 export function locate(p: Coordinate, geom: Geometry): number {
   if (isGeometryEmpty(geom)) return EXTERIOR;
-  /*
+  /**
    * Do a fast check against the geometry envelope first
    */
   if (!envelopeIntersectsCoordinate(envelopeInternalGeometry(geom), p)) return EXTERIOR;

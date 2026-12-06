@@ -155,12 +155,16 @@ impl<'a> InteriorPointPolygon<'a> {
     ///
     /// @jts InteriorPointArea.InteriorPointPolygon#process()
     pub(crate) fn process(&mut self) {
-        // This results in returning a null Coordinate
+        /*
+         * This results in returning a null Coordinate
+         */
         let Some(&first) = self.polygon.exterior().0.first() else {
             return;
         };
 
-        // set default interior point in case polygon has zero area
+        /*
+         * set default interior point in case polygon has zero area
+         */
         self.interior_point = Some(first);
 
         let mut crossings: Vec<f64> = Vec::new();
@@ -225,9 +229,10 @@ impl<'a> InteriorPointPolygon<'a> {
         );
 
         crossings.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        // Entries in crossings list are expected to occur in pairs representing
-        // a section of the scan line interior to the polygon (which may be
-        // zero-length)
+        /*
+         * Entries in crossings list are expected to occur in pairs representing a
+         * section of the scan line interior to the polygon (which may be zero-length)
+         */
         for pair in crossings.chunks_exact(2) {
             let x1 = pair[0];
             // crossings count must be even so this should be safe
