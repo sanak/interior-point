@@ -6,15 +6,44 @@ import { envelopeInternal, isGeometryEmpty } from "../GeometryAdapter.ts";
 
 /**
  * Computes a point in the interior of an areal geometry.
- * The point will lie in the geometry interior in all except degenerate cases.
+ * The point will lie in the geometry interior
+ * in all except certain pathological cases.
+ *
  * <h2>Algorithm</h2>
- * For each constituent polygon:
+ * For each input polygon:
  * <ul>
- * <li>Determine a horizontal scan line on which the interior point will be located.
- * <li>Compute the sections of the scan line which lie in the interior of the polygon.
- * <li>Choose the widest interior section and take its midpoint as the interior point.
+ * <li>Determine a horizontal scan line on which the interior
+ * point will be located.
+ * To increase the chance of the scan line
+ * having non-zero-width intersection with the polygon
+ * the scan line Y ordinate is chosen to be near the centre of the polygon's
+ * Y extent but distinct from all of vertex Y ordinates.
+ * <li>Compute the sections of the scan line
+ * which lie in the interior of the polygon.
+ * <li>Choose the widest interior section
+ * and take its midpoint as the interior point.
  * </ul>
- * The best interior point is the one with the widest scan line section.
+ * The final interior point is chosen as
+ * the one occurring in the widest interior section.
+ * <p>
+ * This algorithm is a tradeoff between performance
+ * and point quality (where points further from the geometry
+ * boundary are considered to be higher quality)
+ * Priority is given to performance.
+ * This means that the computed interior point
+ * may not be suitable for some uses
+ * (such as label positioning).
+ * <p>
+ * The algorithm handles some kinds of invalid/degenerate geometry,
+ * including zero-area and self-intersecting polygons.
+ * <p>
+ * Empty geometry is handled by returning a <code>null</code> point.
+ *
+ * <h3>KNOWN BUGS</h3>
+ * <ul>
+ * <li>If the input polygon is <i>extremely</i> narrow the computed point
+ * may not lie in the interior of the polygon.
+ * </ul>
  *
  * @jts InteriorPointArea
  */
@@ -35,7 +64,8 @@ export class InteriorPointArea {
   /**
    * Gets the computed interior point.
    *
-   * @return the coordinate of an interior point, or null if the input geometry is empty
+   * @return the coordinate of an interior point
+   *  or <code>null</code> if the input geometry is empty
    * @jts InteriorPointArea#getInteriorPoint()
    */
   getInteriorPoint(): Coordinate | null {
@@ -43,8 +73,9 @@ export class InteriorPointArea {
   }
 
   /**
-   * Processes a geometry to determine the best interior point for all
-   * component polygons.
+   * Processes a geometry to determine
+   * the best interior point for
+   * all component polygons.
    *
    * @param geom the geometry to process
    * @jts InteriorPointArea#process(Geometry)
@@ -71,8 +102,9 @@ export class InteriorPointArea {
   }
 
   /**
-   * Computes an interior point of a component Polygon and updates the current
-   * best interior point if appropriate.
+   * Computes an interior point of a component Polygon
+   * and updates current best interior point
+   * if appropriate.
    *
    * @param polygon the polygon to process
    * @jts InteriorPointArea#processPolygon(Polygon)
@@ -94,10 +126,12 @@ function avg(a: number, b: number): number {
 }
 
 /**
- * Computes an interior point for the polygonal components of a Geometry.
+ * Computes an interior point for the
+ * polygonal components of a Geometry.
  *
  * @param geom the geometry to compute
- * @return the computed interior point, or null if the geometry has no polygonal components
+ * @return the computed interior point,
+ * or <code>null</code> if the geometry has no polygonal components
  * @jts InteriorPointArea#getInteriorPoint(Geometry)
  * @jts-deviate module-level name (avoids colliding with the other modules' factories).
  */
@@ -140,7 +174,8 @@ export class InteriorPointPolygon {
   /**
    * Gets the computed interior point.
    *
-   * @return the interior point coordinate, or null if the input geometry is empty
+   * @return the interior point coordinate,
+   *  or <code>null</code> if the input geometry is empty
    * @jts InteriorPointArea.InteriorPointPolygon#getInteriorPoint()
    */
   getInteriorPoint(): Coordinate | null {
@@ -211,7 +246,8 @@ export class InteriorPointPolygon {
 
   /**
    * Finds the midpoint of the widest interior section.
-   * Sets the {@link #interiorPoint} location and the {@link #interiorSectionWidth}.
+   * Sets the {@link #interiorPoint} location
+   * and the {@link #interiorSectionWidth}
    *
    * @param crossings the list of scan-line crossing X ordinates
    * @jts InteriorPointArea.InteriorPointPolygon#findBestMidpoint(List<Double>)
@@ -220,6 +256,7 @@ export class InteriorPointPolygon {
     // zero-area polygons will have no crossings
     if (crossings.length === 0) return;
 
+    // TODO: is there a better way to verify the crossings are correct?
     assertTrue(0 === crossings.length % 2, "Interior Point robustness failure: odd number of scanline crossings");
 
     // The default sort is lexicographic; the numeric comparator is mandatory.
@@ -244,8 +281,9 @@ export class InteriorPointPolygon {
 
   /**
    * Tests if an edge intersection contributes to the crossing count.
-   * Some crossing situations are not counted, to ensure that the list of
-   * crossings captures strict inside/outside topology.
+   * Some crossing situations are not counted,
+   * to ensure that the list of crossings
+   * captures strict inside/outside topology.
    *
    * @param p0 an endpoint of the segment
    * @param p1 an endpoint of the segment
@@ -268,12 +306,15 @@ export class InteriorPointPolygon {
 
   /**
    * Computes the intersection of a segment with a horizontal line.
-   * The segment is expected to cross the horizontal line — this condition is
-   * not checked. Computation uses regular double-precision arithmetic.
+   * The segment is expected to cross the horizontal line
+   * - this condition is not checked.
+   * Computation uses regular double-precision arithmetic.
+   * Test seems to indicate this is as good as using DD arithmetic.
    *
    * @param p0 an endpoint of the segment
    * @param p1 an endpoint of the segment
-   * @param y the Y-ordinate of the horizontal line
+   * @param y  the Y-ordinate of the horizontal line
+   * @return
    * @jts InteriorPointArea.InteriorPointPolygon#intersection(Coordinate,Coordinate,double)
    */
   private intersection(p0: Coordinate, p1: Coordinate, y: number): number {
@@ -325,12 +366,15 @@ export class InteriorPointPolygon {
 
 /**
  * Finds a safe scan line Y ordinate by projecting
- * the polygon segments to the Y axis and finding the
+ * the polygon segments
+ * to the Y axis and finding the
  * Y-axis interval which contains the centre of the Y extent.
- * The centre of this interval is returned as the scan line Y-ordinate.
+ * The centre of
+ * this interval is returned as the scan line Y-ordinate.
  * <p>
- * Note that in the case of (degenerate, invalid) zero-area polygons the
- * computed Y value may be equal to a vertex Y-ordinate.
+ * Note that in the case of (degenerate, invalid)
+ * zero-area polygons the computed Y value
+ * may be equal to a vertex Y-ordinate.
  *
  * @jts InteriorPointArea.ScanLineYOrdinateFinder
  */

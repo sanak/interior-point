@@ -1,15 +1,42 @@
 //! Computes a point in the interior of an areal geometry.
-//! The point will lie in the geometry interior in all except degenerate cases.
+//! The point will lie in the geometry interior
+//! in all except certain pathological cases.
 //!
-//! # Algorithm
+//! <h2>Algorithm</h2>
+//! For each input polygon:
+//! <ul>
+//! <li>Determine a horizontal scan line on which the interior
+//! point will be located.
+//! To increase the chance of the scan line
+//! having non-zero-width intersection with the polygon
+//! the scan line Y ordinate is chosen to be near the centre of the polygon's
+//! Y extent but distinct from all of vertex Y ordinates.
+//! <li>Compute the sections of the scan line
+//! which lie in the interior of the polygon.
+//! <li>Choose the widest interior section
+//! and take its midpoint as the interior point.
+//! </ul>
+//! The final interior point is chosen as
+//! the one occurring in the widest interior section.
+//! <p>
+//! This algorithm is a tradeoff between performance
+//! and point quality (where points further from the geometry
+//! boundary are considered to be higher quality)
+//! Priority is given to performance.
+//! This means that the computed interior point
+//! may not be suitable for some uses
+//! (such as label positioning).
+//! <p>
+//! The algorithm handles some kinds of invalid/degenerate geometry,
+//! including zero-area and self-intersecting polygons.
+//! <p>
+//! Empty geometry is handled by returning a <code>None</code> point.
 //!
-//! For each constituent polygon:
-//!
-//! - Determine a horizontal scan line on which the interior point will be located.
-//! - Compute the sections of the scan line which lie in the interior of the polygon.
-//! - Choose the widest interior section and take its midpoint as the interior point.
-//!
-//! The best interior point is the one with the widest scan line section.
+//! <h3>KNOWN BUGS</h3>
+//! <ul>
+//! <li>If the input polygon is <i>extremely</i> narrow the computed point
+//! may not lie in the interior of the polygon.
+//! </ul>
 //!
 //! @jts InteriorPointArea
 
@@ -25,6 +52,7 @@ pub(crate) struct InteriorPointArea {
 impl InteriorPointArea {
     /// Creates a new interior point finder for an areal geometry.
     ///
+    /// @param g an areal geometry
     /// @jts InteriorPointArea#InteriorPointArea(Geometry)
     pub(crate) fn new(g: &Geometry<f64>) -> Self {
         let mut int_pt = Self {
@@ -37,17 +65,18 @@ impl InteriorPointArea {
 
     /// Gets the computed interior point.
     ///
-    /// Returns the coordinate of an interior point, or `None` if the input
-    /// geometry is empty.
-    ///
+    /// @return the coordinate of an interior point
+    ///  or <code>None</code> if the input geometry is empty
     /// @jts InteriorPointArea#getInteriorPoint()
     pub(crate) fn get_interior_point(&self) -> Option<Coord<f64>> {
         self.interior_point
     }
 
-    /// Processes a geometry to determine the best interior point for all
-    /// component polygons.
+    /// Processes a geometry to determine
+    /// the best interior point for
+    /// all component polygons.
     ///
+    /// @param geom the geometry to process
     /// @jts InteriorPointArea#process(Geometry)
     fn process(&mut self, geom: &Geometry<f64>) {
         if is_geometry_empty(geom) {
@@ -70,9 +99,11 @@ impl InteriorPointArea {
         }
     }
 
-    /// Computes an interior point of a component Polygon and updates the
-    /// current best interior point if appropriate.
+    /// Computes an interior point of a component Polygon
+    /// and updates current best interior point
+    /// if appropriate.
     ///
+    /// @param polygon the polygon to process
     /// @jts InteriorPointArea#processPolygon(Polygon)
     fn process_polygon(&mut self, polygon: &Polygon<f64>) {
         let mut int_pt_poly = InteriorPointPolygon::new(polygon);
@@ -90,11 +121,12 @@ fn avg(a: f64, b: f64) -> f64 {
     (a + b) / 2.0
 }
 
-/// Computes an interior point for the polygonal components of a Geometry.
+/// Computes an interior point for the
+/// polygonal components of a Geometry.
 ///
-/// Returns the computed interior point, or `None` if the geometry has no
-/// polygonal components.
-///
+/// @param geom the geometry to compute
+/// @return the computed interior point,
+/// or <code>None</code> if the geometry has no polygonal components
 /// @jts InteriorPointArea#getInteriorPoint(Geometry)
 /// @jts-deviate module-level name (avoids colliding with the other modules' factories).
 pub(crate) fn interior_point_area(geom: &Geometry<f64>) -> Option<Coord<f64>> {
@@ -102,9 +134,9 @@ pub(crate) fn interior_point_area(geom: &Geometry<f64>) -> Option<Coord<f64>> {
     int_pt.get_interior_point()
 }
 
-/// Computes an interior point in a single [`Polygon`], as well as the width of
-/// the scan-line section it occurs in to allow choosing the widest section
-/// occurrence.
+/// Computes an interior point in a single {@link Polygon},
+/// as well as the width of the scan-line section it occurs in
+/// to allow choosing the widest section occurrence.
 ///
 /// @jts InteriorPointArea.InteriorPointPolygon
 pub(crate) struct InteriorPointPolygon<'a> {
@@ -121,6 +153,7 @@ pub(crate) struct InteriorPointPolygon<'a> {
 impl<'a> InteriorPointPolygon<'a> {
     /// Creates a new InteriorPointPolygon instance.
     ///
+    /// @param polygon the polygon to test
     /// @jts InteriorPointArea.InteriorPointPolygon#InteriorPointPolygon(Polygon)
     pub(crate) fn new(polygon: &'a Polygon<f64>) -> Self {
         let shell_envelope = envelope_internal(&polygon.exterior().0);
@@ -135,9 +168,8 @@ impl<'a> InteriorPointPolygon<'a> {
 
     /// Gets the computed interior point.
     ///
-    /// Returns the interior point coordinate, or `None` if the input geometry
-    /// is empty.
-    ///
+    /// @return the interior point coordinate,
+    ///  or <code>None</code> if the input geometry is empty
     /// @jts InteriorPointArea.InteriorPointPolygon#getInteriorPoint()
     pub(crate) fn get_interior_point(&self) -> Option<Coord<f64>> {
         self.interior_point
@@ -146,6 +178,7 @@ impl<'a> InteriorPointPolygon<'a> {
     /// Gets the width of the scanline section containing the interior point.
     /// Used to determine the best point to use.
     ///
+    /// @return the width
     /// @jts InteriorPointArea.InteriorPointPolygon#getWidth()
     pub(crate) fn get_width(&self) -> f64 {
         self.interior_section_width
@@ -213,9 +246,11 @@ impl<'a> InteriorPointPolygon<'a> {
         crossings.push(x_int);
     }
 
-    /// Finds the midpoint of the widest interior section. Sets the
-    /// `interior_point` location and the `interior_section_width`.
+    /// Finds the midpoint of the widest interior section.
+    /// Sets the {@link #interiorPoint} location
+    /// and the {@link #interiorSectionWidth}
     ///
+    /// @param crossings the list of scan-line crossing X ordinates
     /// @jts InteriorPointArea.InteriorPointPolygon#findBestMidpoint(List<Double>)
     fn find_best_midpoint(&mut self, crossings: &mut [f64]) {
         // zero-area polygons will have no crossings
@@ -223,6 +258,7 @@ impl<'a> InteriorPointPolygon<'a> {
             return;
         }
 
+        // TODO: is there a better way to verify the crossings are correct?
         assert!(
             crossings.len() % 2 == 0,
             "Interior Point robustness failure: odd number of scanline crossings"
@@ -250,10 +286,15 @@ impl<'a> InteriorPointPolygon<'a> {
         }
     }
 
-    /// Tests if an edge intersection contributes to the crossing count. Some
-    /// crossing situations are not counted, to ensure that the list of
-    /// crossings captures strict inside/outside topology.
+    /// Tests if an edge intersection contributes to the crossing count.
+    /// Some crossing situations are not counted,
+    /// to ensure that the list of crossings
+    /// captures strict inside/outside topology.
     ///
+    /// @param p0 an endpoint of the segment
+    /// @param p1 an endpoint of the segment
+    /// @param scanY the Y-ordinate of the horizontal line
+    /// @return true if the edge crossing is counted
     /// @jts InteriorPointArea.InteriorPointPolygon#isEdgeCrossingCounted(Coordinate,Coordinate,double)
     fn is_edge_crossing_counted(p0: Coord<f64>, p1: Coord<f64>, scan_y: f64) -> bool {
         let y0 = p0.y;
@@ -274,10 +315,16 @@ impl<'a> InteriorPointPolygon<'a> {
         true
     }
 
-    /// Computes the intersection of a segment with a horizontal line. The
-    /// segment is expected to cross the horizontal line — this condition is not
-    /// checked. Computation uses regular double-precision arithmetic.
+    /// Computes the intersection of a segment with a horizontal line.
+    /// The segment is expected to cross the horizontal line
+    /// \- this condition is not checked.
+    /// Computation uses regular double-precision arithmetic.
+    /// Test seems to indicate this is as good as using DD arithmetic.
     ///
+    /// @param p0 an endpoint of the segment
+    /// @param p1 an endpoint of the segment
+    /// @param y  the Y-ordinate of the horizontal line
+    /// @return
     /// @jts InteriorPointArea.InteriorPointPolygon#intersection(Coordinate,Coordinate,double)
     fn intersection(p0: Coord<f64>, p1: Coord<f64>, y: f64) -> f64 {
         let x0 = p0.x;
@@ -296,6 +343,9 @@ impl<'a> InteriorPointPolygon<'a> {
 
     /// Tests if an envelope intersects a horizontal line.
     ///
+    /// @param env the envelope to test
+    /// @param y the Y-ordinate of the horizontal line
+    /// @return true if the envelope and line intersect
     /// @jts InteriorPointArea.InteriorPointPolygon#intersectsHorizontalLine(Envelope,double)
     fn intersects_horizontal_line_envelope(env: &Rect<f64>, y: f64) -> bool {
         if y < env.min().y {
@@ -309,6 +359,10 @@ impl<'a> InteriorPointPolygon<'a> {
 
     /// Tests if a line segment intersects a horizontal line.
     ///
+    /// @param p0 a segment endpoint
+    /// @param p1 a segment endpoint
+    /// @param y the Y-ordinate of the horizontal line
+    /// @return true if the segment and line intersect
     /// @jts InteriorPointArea.InteriorPointPolygon#intersectsHorizontalLine(Coordinate,Coordinate,double)
     fn intersects_horizontal_line_coordinate(p0: Coord<f64>, p1: Coord<f64>, y: f64) -> bool {
         // both ends above?
@@ -324,12 +378,16 @@ impl<'a> InteriorPointPolygon<'a> {
     }
 }
 
-/// Finds a safe scan line Y ordinate by projecting the polygon segments to the
-/// Y axis and finding the Y-axis interval which contains the centre of the Y
-/// extent. The centre of this interval is returned as the scan line Y-ordinate.
-///
-/// Note that in the case of (degenerate, invalid) zero-area polygons the
-/// computed Y value may be equal to a vertex Y-ordinate.
+/// Finds a safe scan line Y ordinate by projecting
+/// the polygon segments
+/// to the Y axis and finding the
+/// Y-axis interval which contains the centre of the Y extent.
+/// The centre of
+/// this interval is returned as the scan line Y-ordinate.
+/// <p>
+/// Note that in the case of (degenerate, invalid)
+/// zero-area polygons the computed Y value
+/// may be equal to a vertex Y-ordinate.
 ///
 /// @jts InteriorPointArea.ScanLineYOrdinateFinder
 pub(crate) struct ScanLineYOrdinateFinder<'a> {
