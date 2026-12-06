@@ -5,6 +5,14 @@ import { orientationIndexCoordinate } from "./CGAlgorithmsDD.ts";
 /**
  * Functions to compute the orientation of basic geometric structures
  * including point triplets (triangles) and rings.
+ * Orientation is a fundamental property of planar geometries
+ * (and more generally geometry on two-dimensional manifolds).
+ * <p>
+ * Determining triangle orientation
+ * is notoriously subject to numerical precision errors
+ * in the case of collinear or nearly collinear points.
+ * JTS uses extended-precision arithmetic to increase
+ * the robustness of the computation.
  *
  * @jts Orientation
  */
@@ -22,7 +30,7 @@ export const CLOCKWISE = -1;
 export const COUNTERCLOCKWISE = 1;
 
 /**
- * A value that indicates an orientation of collinear, or no turn.
+ * A value that indicates an orientation of collinear, or no turn (straight).
  * @jts Orientation#COLLINEAR
  */
 export const COLLINEAR = 0;
@@ -40,7 +48,7 @@ export const RIGHT = CLOCKWISE;
 export const LEFT = COUNTERCLOCKWISE;
 
 /**
- * A value that indicates an orientation of collinear, or no turn.
+ * A value that indicates an orientation of collinear, or no turn (straight).
  * @jts Orientation#STRAIGHT
  */
 export const STRAIGHT = COLLINEAR;
@@ -48,22 +56,60 @@ export const STRAIGHT = COLLINEAR;
 /**
  * Returns the orientation index of the direction of the point <code>q</code> relative to
  * a directed infinite line specified by <code>p1-p2</code>.
+ * The index indicates whether the point lies to the {@link #LEFT} or {@link #RIGHT}
+ * of the line, or lies on it {@link #COLLINEAR}.
+ * The index also indicates the orientation of the triangle formed by the three points
+ * ( {@link #COUNTERCLOCKWISE}, {@link #CLOCKWISE}, or {@link #STRAIGHT} )
  *
  * @param p1 the origin point of the line vector
  * @param p2 the final point of the line vector
  * @param q the point to compute the direction to
- * @return -1 if q is clockwise (right) from p1-p2;
- *          1 if q is counter-clockwise (left) from p1-p2;
- *          0 if q is collinear with p1-p2
+ *
+ * @return -1 ( {@link #CLOCKWISE} or {@link #RIGHT} ) if q is clockwise (right) from p1-p2;
+ *         1 ( {@link #COUNTERCLOCKWISE} or {@link #LEFT} ) if q is counter-clockwise (left) from p1-p2;
+ *         0 ( {@link #COLLINEAR} or {@link #STRAIGHT} ) if q is collinear with p1-p2
  * @jts Orientation#index(Coordinate,Coordinate,Coordinate)
  */
 export function index(p1: Coordinate, p2: Coordinate, q: Coordinate): number {
+  /*
+   * MD - 9 Aug 2010 It seems that the basic algorithm is slightly orientation
+   * dependent, when computing the orientation of a point very close to a
+   * line. This is possibly due to the arithmetic in the translation to the
+   * origin.
+   *
+   * For instance, the following situation produces identical results in spite
+   * of the inverse orientation of the line segment:
+   *
+   * Coordinate p0 = new Coordinate(219.3649559090992, 140.84159161824724);
+   * Coordinate p1 = new Coordinate(168.9018919682399, -5.713787599646864);
+   *
+   * Coordinate p = new Coordinate(186.80814046338352, 46.28973405831556); int
+   * orient = orientationIndex(p0, p1, p); int orientInv =
+   * orientationIndex(p1, p0, p);
+   *
+   * A way to force consistent results is to normalize the orientation of the
+   * vector using the following code. However, this may make the results of
+   * orientationIndex inconsistent through the triangle of points, so it's not
+   * clear this is an appropriate patch.
+   *
+   */
   return orientationIndexCoordinate(p1, p2, q);
 }
 
 /**
  * Tests if a ring defined by an array of {@link Coordinate}s is
  * oriented counter-clockwise.
+ * <ul>
+ * <li>The list of points is assumed to have the first and last points equal.
+ * <li>This handles coordinate lists which contain repeated points.
+ * <li>This handles rings which contain collapsed segments
+ *     (in particular, along the top of the ring).
+ * </ul>
+ * This algorithm is guaranteed to work with valid rings.
+ * It also works with "mildly invalid" rings
+ * which contain collapsed (coincident) flat segments along the top of the ring.
+ * If the ring is "more" invalid (e.g. self-crosses or touches),
+ * the computed result may not be correct.
  *
  * @param ring an array of Coordinates forming a ring (with first and last point identical)
  * @return true if the ring is oriented counter-clockwise.
@@ -75,14 +121,21 @@ export function isCCWCoordinates(ring: Coordinate[]): boolean {
 }
 
 /**
- * Tests if a ring defined by a CoordinateSequence is
+ * Tests if a ring defined by a {@link CoordinateSequence} is
  * oriented counter-clockwise.
- *
+ * <ul>
+ * <li>The list of points is assumed to have the first and last points equal.
+ * <li>This handles coordinate lists which contain repeated points.
+ * <li>This handles rings which contain collapsed segments
+ *     (in particular, along the top of the ring).
+ * </ul>
  * This algorithm is guaranteed to work with valid rings.
- * It also works with "mildly invalid" rings which contain collapsed
- * (coincident) flat segments along the top of the ring.
+ * It also works with "mildly invalid" rings
+ * which contain collapsed (coincident) flat segments along the top of the ring.
+ * If the ring is "more" invalid (e.g. self-crosses or touches),
+ * the computed result may not be correct.
  *
- * @param ring a ring (with first and last point identical)
+ * @param ring a CoordinateSequence forming a ring (with first and last point identical)
  * @return true if the ring is oriented counter-clockwise.
  * @jts Orientation#isCCW(CoordinateSequence)
  * @jts-adapter CoordinateSequence — the ports have no sequence abstraction, so
@@ -148,14 +201,13 @@ export function isCCWCoordinateSequence(ring: Coordinate[]): boolean {
    *    The ring orientation is given by the direction of the flat segment
    */
   if (equals2D(upHiPt, downHiPt)) {
-    /*
+    /**
      * Check for the case where the cap has configuration A-B-A.
      * This can happen if the ring does not contain 3 distinct points
      * (including the case where the input array has fewer than 4 elements), or
      * it contains coincident line segments.
-     *
-     * The `upLowPt === null` test only satisfies flow analysis; it returns what A-B-A returns.
      */
+    // The `upLowPt === null` test only satisfies flow analysis; it returns what A-B-A returns.
     if (upLowPt === null || equals2D(upLowPt, upHiPt) || equals2D(downLowPt, upHiPt) || equals2D(upLowPt, downLowPt)) {
       return false;
     }
