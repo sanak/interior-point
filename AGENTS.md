@@ -61,6 +61,8 @@ WASM: `rustup target add wasm32-unknown-unknown && cd rs/wasm && wasm-pack build
 
 - **Upstream sync**: follow [`docs/upstream-sync.md`](docs/upstream-sync.md). Tag ported code with
   `@jts`, original surfaces with `@jts-adapter`, and intentional departures with `@jts-deviate`.
+- **JTS comments**: copy them in their Java form (wording, line breaks, `/**` / `/*` / `//`); see
+  [the comment rule](docs/jts-porting-rules.md#the-comment-rule) for the few departures allowed.
 - **Adapter boundary**: geometry-model helpers live only in `js/src/GeometryAdapter.ts` and
   `rs/core/src/geometry_adapter.rs`. `Coordinate` is the TypeScript name for GeoJSON's `Position`;
   ESLint bans importing `Position` anywhere else in `js/src`.

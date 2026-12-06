@@ -175,6 +175,26 @@ The overload-suffix rule's extension table (`DD#selfAdd`, `DD#selfMultiply`, `DD
 reproduced under [the overload-suffix rule](#the-overload-suffix-rule) above, since it exists to
 justify that rule's extension rather than to add further rows to this one.
 
+## The comment rule
+
+**Copy JTS comments in their Java form.** A comment ported from JTS keeps Java's wording, line
+breaks and delimiters (`/**`, `/*`, `//`), so a reviewer diffing a port against `upstream/jts/main/`
+sees only the differences the port requires. Trailing whitespace and indentation follow the
+formatter.
+
+Three departures are allowed:
+
+- **Language limits.** Rust has no block Javadoc convention and treats `/**` inside a function body
+  as a misplaced doc comment, so Javadoc becomes `///` on Java's line breaks and an in-body `/**`
+  becomes `/*`.
+- **Port-changed meaning.** A word may change where the port changes what it refers to: a Java type
+  the port does not have, an overload, a member that was not ported.
+- **Unported content.** A sentence or list item about behaviour the port does not have may be
+  dropped.
+
+Explanations the port adds go in a `@jts-adapter` or `@jts-deviate` tag or in a separate comment of
+their own, never inside the JTS text.
+
 ## The structure rule
 
 JTS inner classes become TypeScript `class` and Rust `struct` + `impl`, with methods in 1:1
