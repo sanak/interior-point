@@ -1,16 +1,27 @@
-//! Computes the centroid of a Geometry of any dimension.
+//! Computes the centroid of a {@link Geometry} of any dimension.
 //! For collections the centroid is computed for the collection of
 //! non-empty elements of highest dimension.
-//! The centroid of an empty geometry is `None`.
+//! The centroid of an empty geometry is {@code None}.
 //!
-//! - **Dimension 2** - the centroid is computed as the weighted sum of the
-//!   centroids of a decomposition of the area into (possibly overlapping)
-//!   triangles. Holes and multipolygons are handled correctly.
-//! - **Dimension 1** - Computes the average of the midpoints of all line
-//!   segments weighted by the segment length. Zero-length lines are treated as
-//!   points.
-//! - **Dimension 0** - Compute the average coordinate over all points. Repeated
-//!   points are all included in the average.
+//! <h3>Algorithm</h3>
+//!
+//! <ul>
+//! <li><b>Dimension 2</b> - the centroid is computed
+//! as the weighted sum of the centroids
+//! of a decomposition of the area into (possibly overlapping) triangles.
+//! Holes and multipolygons are handled correctly.
+//! See http://www.faqs.org/faqs/graphics/algorithms-faq/
+//! for further details of the basic approach.
+//!
+//! <li><b>Dimension 1</b> - Computes the average of the midpoints
+//! of all line segments weighted by the segment length.
+//! Zero-length lines are treated as points.
+//!
+//! <li><b>Dimension 0</b> - Compute the average coordinate over all points.
+//! Repeated points are all included in the average.
+//! </ul>
+//!
+//! @see InteriorPoint
 //!
 //! @jts Centroid
 
@@ -20,14 +31,10 @@ use crate::algorithm::orientation::is_ccw_coordinates;
 use crate::geometry_adapter::{distance, is_geometry_empty};
 
 pub(crate) struct Centroid {
-    /// the point all triangles are based at
-    area_base_pt: Option<Coord<f64>>,
-    /// temporary variable to hold centroid of triangle
-    triangle_cent3: Coord<f64>,
-    /// Partial area sum
-    areasum2: f64,
-    /// partial centroid sum
-    cg3: Coord<f64>,
+    area_base_pt: Option<Coord<f64>>, // the point all triangles are based at
+    triangle_cent3: Coord<f64>,       // temporary variable to hold centroid of triangle
+    areasum2: f64,                    /* Partial area sum */
+    cg3: Coord<f64>,                  // partial centroid sum
 
     // data for linear centroid computation, if needed
     line_cent_sum: Coord<f64>,
@@ -58,6 +65,7 @@ impl Centroid {
 
     /// Adds a Geometry to the centroid total.
     ///
+    /// @param geom the geometry to add
     /// @jts Centroid#add(Geometry)
     fn add_geometry(&mut self, geom: &Geometry<f64>) {
         if is_geometry_empty(geom) {
@@ -94,14 +102,15 @@ impl Centroid {
 
     /// Gets the computed centroid.
     ///
-    /// Returns the computed centroid, or `None` if the input is empty.
-    ///
+    /// @return the computed centroid, or None if the input is empty
     /// @jts Centroid#getCentroid()
     pub(crate) fn get_centroid(&self) -> Option<Coord<f64>> {
-        // The centroid is computed from the highest dimension components
-        // present in the input. I.e. areas dominate lineal geometry, which
-        // dominates points. Degenerate geometry are computed using their
-        // effective dimension (e.g. areas may degenerate to lines or points).
+        /*
+         * The centroid is computed from the highest dimension components present in the input.
+         * I.e. areas dominate lineal geometry, which dominates points.
+         * Degenerate geometry are computed using their effective dimension
+         * (e.g. areas may degenerate to lines or points)
+         */
         let mut cent = Coord { x: 0.0, y: 0.0 };
         if self.areasum2.abs() > 0.0 {
             /*
@@ -180,7 +189,8 @@ impl Centroid {
     }
 
     /// Computes three times the centroid of the triangle p1-p2-p3.
-    /// The factor of 3 is left in to permit division to be avoided until later.
+    /// The factor of 3 is
+    /// left in to permit division to be avoided until later.
     ///
     /// @jts Centroid#centroid3(Coordinate,Coordinate,Coordinate,Coordinate)
     fn centroid3(p1: Coord<f64>, p2: Coord<f64>, p3: Coord<f64>, c: &mut Coord<f64>) {
@@ -199,6 +209,7 @@ impl Centroid {
     /// Adds the line segments defined by an array of coordinates
     /// to the linear centroid accumulators.
     ///
+    /// @param pts an array of {@link Coord}s
     /// @jts Centroid#addLineSegments(Coordinate[])
     fn add_line_segments(&mut self, pts: &[Coord<f64>]) {
         let mut line_len = 0.0;
@@ -222,7 +233,7 @@ impl Centroid {
     }
 
     /// Adds a point to the point centroid accumulator.
-    ///
+    /// @param pt a {@link Coord}
     /// @jts Centroid#addPoint(Coordinate)
     fn add_point(&mut self, pt: Coord<f64>) {
         self.pt_count += 1;
@@ -233,8 +244,8 @@ impl Centroid {
 
 /// Computes the centroid point of a geometry.
 ///
-/// Returns the centroid point, or `None` if the geometry is empty.
-///
+/// @param geom the geometry to use
+/// @return the centroid point, or None if the geometry is empty
 /// @jts Centroid#getCentroid(Geometry)
 pub(crate) fn get_centroid(geom: &Geometry<f64>) -> Option<Coord<f64>> {
     let cent = Centroid::new(geom);

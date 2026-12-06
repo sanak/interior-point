@@ -5,21 +5,30 @@ import { distance, isGeometryEmpty } from "../GeometryAdapter.ts";
 import { isCCWCoordinates } from "./Orientation.ts";
 
 /**
- * Computes the centroid of a Geometry of any dimension.
+ * Computes the centroid of a {@link Geometry} of any dimension.
  * For collections the centroid is computed for the collection of
  * non-empty elements of highest dimension.
- * The centroid of an empty geometry is `null`.
+ * The centroid of an empty geometry is {@code null}.
  *
  * <h3>Algorithm</h3>
  *
- * - **Dimension 2** - the centroid is computed as the weighted sum of the
- *   centroids of a decomposition of the area into (possibly overlapping)
- *   triangles. Holes and multipolygons are handled correctly.
- * - **Dimension 1** - Computes the average of the midpoints of all line
- *   segments weighted by the segment length. Zero-length lines are treated as
- *   points.
- * - **Dimension 0** - Compute the average coordinate over all points. Repeated
- *   points are all included in the average.
+ * <ul>
+ * <li><b>Dimension 2</b> - the centroid is computed
+ * as the weighted sum of the centroids
+ * of a decomposition of the area into (possibly overlapping) triangles.
+ * Holes and multipolygons are handled correctly.
+ * See http://www.faqs.org/faqs/graphics/algorithms-faq/
+ * for further details of the basic approach.
+ *
+ * <li><b>Dimension 1</b> - Computes the average of the midpoints
+ * of all line segments weighted by the segment length.
+ * Zero-length lines are treated as points.
+ *
+ * <li><b>Dimension 0</b> - Compute the average coordinate over all points.
+ * Repeated points are all included in the average.
+ * </ul>
+ *
+ * @see InteriorPoint
  *
  * @jts Centroid
  */
@@ -187,7 +196,7 @@ export class Centroid {
    * Adds the line segments defined by an array of coordinates
    * to the linear centroid accumulators.
    *
-   * @param pts an array of Coordinates
+   * @param pts an array of {@link Coordinate}s
    * @jts Centroid#addLineSegments(Coordinate[])
    */
   private addLineSegments(pts: Coordinate[]): void {
@@ -209,8 +218,7 @@ export class Centroid {
 
   /**
    * Adds a point to the point centroid accumulator.
-   *
-   * @param pt a Coordinate
+   * @param pt a {@link Coordinate}
    * @jts Centroid#addPoint(Coordinate)
    */
   private addPoint(pt: Coordinate): void {
