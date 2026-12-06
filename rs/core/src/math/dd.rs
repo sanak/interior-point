@@ -1,9 +1,43 @@
-//! Implements extended-precision floating-point numbers which maintain 106 bits
-//! (approximately 30 decimal digits) of precision.
-//!
 //! Method bodies transcribe the Java literally: the error-free transformations depend on
 //! the exact operation order and on no fused multiply-add, so do not reorder or refactor.
 
+/// Implements extended-precision floating-point numbers
+/// which maintain 106 bits (approximately 30 decimal digits) of precision.
+/// <p>
+/// A DoubleDouble uses a representation containing two double-precision values.
+/// A number x is represented as a pair of doubles, x.hi and x.lo,
+/// such that the number represented by x is x.hi + x.lo, where
+/// <pre>
+///    |x.lo| &lt;= 0.5*ulp(x.hi)
+/// </pre>
+/// and ulp(y) means "unit in the last place of y".
+/// The basic arithmetic operations are implemented using
+/// convenient properties of IEEE-754 floating-point arithmetic.
+/// <p>
+/// The range of values which can be represented is the same as in IEEE-754.
+/// The precision of the representable numbers
+/// is twice as great as IEEE-754 double precision.
+/// <p>
+/// The correctness of the arithmetic algorithms relies on operations
+/// being performed with standard IEEE-754 double precision and rounding.
+/// <p>
+/// This implementation uses algorithms originally designed variously by
+/// Knuth, Kahan, Dekker, and Linnainmaa.
+/// Douglas Priest developed the first C implementation of these techniques.
+/// Other more recent C++ implementation are due to Keith M. Briggs and David Bailey et al.
+///
+/// <h3>References</h3>
+/// <ul>
+/// <li>Priest, D., <i>Algorithms for Arbitrary Precision Floating Point Arithmetic</i>,
+/// in P. Kornerup and D. Matula, Eds., Proc. 10th Symposium on Computer Arithmetic,
+/// IEEE Computer Society Press, Los Alamitos, Calif., 1991.
+/// <li>Yozo Hida, Xiaoye S. Li and David H. Bailey,
+/// <i>Quad-Double Arithmetic: Algorithms, Implementation, and Application</i>,
+/// manuscript, Oct 2000; Lawrence Berkeley National Laboratory Report BNL-46996.
+/// <li>David Bailey, <i>High Precision Software Directory</i>;
+/// <tt>http://crd.lbl.gov/~dhbailey/mpdist/index.html</tt>
+/// </ul>
+///
 /// @jts DD
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct DD {
@@ -14,13 +48,14 @@ pub(crate) struct DD {
 }
 
 /// The value to split a double-precision value on during multiplication
-///
 /// @jts DD#SPLIT
 const SPLIT: f64 = 134217729.0; // 2^27+1, for IEEE double
 
 impl DD {
-    /// Converts the `f64` argument to a DoubleDouble number.
+    /// Converts the <tt>double</tt> argument to a DoubleDouble number.
     ///
+    /// @param x a numeric value
+    /// @return the extended precision version of the value
     /// @jts DD#valueOf(double)
     pub(crate) fn value_of_double(x: f64) -> DD {
         DD::new_double(x)
@@ -28,6 +63,7 @@ impl DD {
 
     /// Creates a new DoubleDouble with value x.
     ///
+    /// @param x the value to initialize
     /// @jts DD#DD(double)
     fn new_double(x: f64) -> DD {
         let mut dd = DD { hi: 0.0, lo: 0.0 };
@@ -47,12 +83,16 @@ impl DD {
         self.lo = lo;
     }
 
-    /// Adds the argument to the value of `self`.
+    /// Adds the argument to the value of <tt>this</tt>.
+    /// To prevent altering constants,
+    /// this method <b>must only</b> be used on values known to
+    /// be newly created.
     ///
-    /// Java's `H`, `S`, `T` and `C` become `big_h` etc. (unchanged-name rule, snake case).
-    ///
+    /// @param y the addend
+    /// @return this object, increased by y
     /// @jts DD#selfAdd(double)
     pub(crate) fn self_add_double(&mut self, y: f64) -> &mut DD {
+        // Java's `H`, `S`, `T` and `C` become `big_h` etc. (unchanged-name rule, snake case).
         let big_s = self.hi + y;
         let e = big_s - self.hi;
         let mut s = big_s - e;
@@ -85,8 +125,13 @@ impl DD {
         self
     }
 
-    /// Subtracts the argument from the value of `self`.
+    /// Subtracts the argument from the value of <tt>this</tt>.
+    /// To prevent altering constants,
+    /// this method <b>must only</b> be used on values known to
+    /// be newly created.
     ///
+    /// @param y the addend
+    /// @return this object, decreased by y
     /// @jts DD#selfSubtract(DD)
     /// @jts-deviate Java guards with `if (isNaN()) return this;` before delegating.
     ///   It is unobservable here: NaN reaches both components, so `signum()` returns 0 either way.
@@ -94,8 +139,13 @@ impl DD {
         self.self_add_double_double(-y.hi, -y.lo)
     }
 
-    /// Multiplies this object by the argument, returning `self`.
+    /// Multiplies this object by the argument, returning <tt>this</tt>.
+    /// To prevent altering constants,
+    /// this method <b>must only</b> be used on values known to
+    /// be newly created.
     ///
+    /// @param y the value to multiply by
+    /// @return this object, multiplied by y
     /// @jts DD#selfMultiply(DD)
     pub(crate) fn self_multiply_dd(&mut self, y: DD) -> &mut DD {
         self.self_multiply_double_double(y.hi, y.lo)
@@ -121,12 +171,14 @@ impl DD {
     }
 
     /// Returns an integer indicating the sign of this value.
+    /// <ul>
+    /// <li>if this value is &gt; 0, returns 1
+    /// <li>if this value is &lt; 0, returns -1
+    /// <li>if this value is = 0, returns 0
+    /// <li>if this value is NaN, returns 0
+    /// </ul>
     ///
-    /// - if this value is > 0, returns 1
-    /// - if this value is < 0, returns -1
-    /// - if this value is = 0, returns 0
-    /// - if this value is NaN, returns 0
-    ///
+    /// @return an integer indicating the sign of this value
     /// @jts DD#signum()
     pub(crate) fn signum(&self) -> i32 {
         if self.hi > 0.0 {
