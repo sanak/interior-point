@@ -191,9 +191,10 @@ These departures are allowed:
   Markdown, such as one starting with `- `, gets a backslash escape.
 - **Public surface.** The docs of the public functions listed in `AGENTS.md` are written for the
   port's users, so they may differ from the Javadoc.
-- **`null`.** Rust has no null, so Java's `null` reads `None` there. Nothing else is renamed:
-  identifiers and type names stay as Java wrote them (`scanY`, `segDX`, `Coordinate`), even where
-  the port spells them differently.
+- **`null` and `@param`.** Rust has no null, so Java's `null` reads `None` there. A `@param` names
+  the port's parameter, so it follows the port's spelling (`scan_y` for Java's `scanY`). Nothing else
+  is renamed: identifiers and type names in the text stay as Java wrote them (`segDX`, `Coordinate`),
+  even where the port spells them differently.
 - **Unported content.** A sentence, list item, `@see` or `@throws` about behaviour or classes the
   port does not have may be dropped, and so may `@author`, `@version` and commented-out Java code.
 

@@ -294,7 +294,7 @@ impl<'a> InteriorPointPolygon<'a> {
     ///
     /// @param p0 an endpoint of the segment
     /// @param p1 an endpoint of the segment
-    /// @param scanY the Y-ordinate of the horizontal line
+    /// @param scan_y the Y-ordinate of the horizontal line
     /// @return true if the edge crossing is counted
     /// @jts InteriorPointArea.InteriorPointPolygon#isEdgeCrossingCounted(Coordinate,Coordinate,double)
     fn is_edge_crossing_counted(p0: Coord<f64>, p1: Coord<f64>, scan_y: f64) -> bool {
@@ -324,7 +324,7 @@ impl<'a> InteriorPointPolygon<'a> {
     ///
     /// @param p0 an endpoint of the segment
     /// @param p1 an endpoint of the segment
-    /// @param Y  the Y-ordinate of the horizontal line
+    /// @param y  the Y-ordinate of the horizontal line
     /// @return
     /// @jts InteriorPointArea.InteriorPointPolygon#intersection(Coordinate,Coordinate,double)
     fn intersection(p0: Coord<f64>, p1: Coord<f64>, y: f64) -> f64 {

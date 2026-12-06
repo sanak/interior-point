@@ -313,7 +313,7 @@ export class InteriorPointPolygon {
    *
    * @param p0 an endpoint of the segment
    * @param p1 an endpoint of the segment
-   * @param Y  the Y-ordinate of the horizontal line
+   * @param y  the Y-ordinate of the horizontal line
    * @return
    * @jts InteriorPointArea.InteriorPointPolygon#intersection(Coordinate,Coordinate,double)
    */
