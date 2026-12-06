@@ -11,21 +11,33 @@ import { BOUNDARY, EXTERIOR, INTERIOR } from "../../geom/Location.ts";
 import { locateInRing } from "../PointLocation.ts";
 
 /**
- * Computes the location of points relative to a polygonal geometry, using a
- * simple O(n) algorithm.
- *
- * The algorithm reports whether a point lies in the interior, exterior, or
- * exactly on the boundary of the geometry.
- *
- * This algorithm is suitable for use in cases where only a few points will be
- * tested.
+ * Computes the location of points
+ * relative to a {@link Polygonal} {@link Geometry},
+ * using a simple <tt>O(n)</tt> algorithm.
+ * <p>
+ * The algorithm used reports
+ * if a point lies in the interior, exterior,
+ * or exactly on the boundary of the Geometry.
+ * <p>
+ * Instance methods are provided to implement
+ * the interface {@link SimplePointInAreaLocator}.
+ * However, they provide no performance
+ * advantage over the class methods.
+ * <p>
+ * This algorithm is suitable for use in cases where
+ * only a few points will be tested.
  *
  * @jts SimplePointInAreaLocator
  */
 
 /**
- * Determines the Location of a point in an areal geometry. The return value is
- * one of INTERIOR, BOUNDARY or EXTERIOR.
+ * Determines the {@link Location} of a point in an areal {@link Geometry}.
+ * The return value is one of:
+ * <ul>
+ * <li>{@link Location#INTERIOR} if the point is in the geometry interior
+ * <li>{@link Location#BOUNDARY} if the point lies exactly on the boundary
+ * <li>{@link Location#EXTERIOR} if the point is outside the geometry
+ * </ul>
  *
  * @param p the point to test
  * @param geom the areal geometry to test
@@ -72,12 +84,21 @@ function locateInGeometry(p: Coordinate, geom: Geometry): number {
 }
 
 /**
- * Determines the Location of a point in a Polygon. The return value is one of
- * INTERIOR, BOUNDARY or EXTERIOR.
+ * Determines the {@link Location} of a point in a {@link Polygon}.
+ * The return value is one of:
+ * <ul>
+ * <li>{@link Location#INTERIOR} if the point is in the geometry interior
+ * <li>{@link Location#BOUNDARY} if the point lies exactly on the boundary
+ * <li>{@link Location#EXTERIOR} if the point is outside the geometry
+ * </ul>
+ *
+ * This method is provided for backwards compatibility only.
+ * Use {@link #locate(Coordinate, Geometry)} instead.
  *
  * @param p the point to test
  * @param poly the geometry to test
  * @return the Location of the point in the polygon
+ *
  * @jts SimplePointInAreaLocator#locatePointInPolygon(Coordinate,Polygon)
  */
 export function locatePointInPolygon(p: Coordinate, poly: Polygon): number {
@@ -99,12 +120,12 @@ export function locatePointInPolygon(p: Coordinate, poly: Polygon): number {
 }
 
 /**
- * Determines whether a point lies in a ring, using the ring envelope to
- * short-circuit if possible.
+ * Determines whether a point lies in a LinearRing,
+ * using the ring envelope to short-circuit if possible.
  *
  * @param p the point to test
  * @param ring a linear ring
- * @return the Location of the point relative to the ring
+ * @return true if the point lies inside the ring
  * @jts SimplePointInAreaLocator#locatePointInRing(Coordinate,LinearRing)
  */
 function locatePointInRing(p: Coordinate, ring: Coordinate[]): number {
@@ -113,10 +134,13 @@ function locatePointInRing(p: Coordinate, ring: Coordinate[]): number {
   return locateInRing(p, ring);
 }
 
+// An instance-based point-in-area locator over one areal geometry. The static
+// JTS `locate` is the module-level function above (factory/getter rule).
 /**
- * An instance-based point-in-area locator over one areal geometry. The static
- * JTS `locate` is the module-level function above (factory/getter rule).
+ * Create an instance of a point-in-area locator,
+ * using the provided areal geometry.
  *
+ * @param geom the areal geometry to locate in
  * @jts SimplePointInAreaLocator#SimplePointInAreaLocator(Geometry)
  */
 export class SimplePointInAreaLocator {
@@ -127,7 +151,13 @@ export class SimplePointInAreaLocator {
   }
 
   /**
-   * Determines the Location of a point in this areal geometry.
+   * Determines the {@link Location} of a point in an areal {@link Geometry}.
+   * The return value is one of:
+   * <ul>
+   * <li>{@link Location#INTERIOR} if the point is in the geometry interior
+   * <li>{@link Location#BOUNDARY} if the point lies exactly on the boundary
+   * <li>{@link Location#EXTERIOR} if the point is outside the geometry
+   * </ul>
    *
    * @param p the point to test
    * @return the Location of the point in the geometry
