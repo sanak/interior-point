@@ -8,8 +8,10 @@ import { distance, isGeometryEmpty } from "../GeometryAdapter.ts";
  * Computes a point in the interior of an linear geometry.
  * <h2>Algorithm</h2>
  * <ul>
- * <li>Find an interior vertex which is closest to the centroid of the linestring.
- * <li>If there is no interior vertex, find the endpoint which is closest to the centroid.
+ * <li>Find an interior vertex which is closest to
+ * the centroid of the linestring.
+ * <li>If there is no interior vertex, find the endpoint which is
+ * closest to the centroid.
  * </ul>
  *
  * @jts InteriorPointLine
@@ -35,7 +37,6 @@ export class InteriorPointLine {
    * Tests the interior vertices (if any)
    * defined by a linear Geometry for the best inside point.
    * If a Geometry is not of dimension 1 it is not tested.
-   *
    * @param geom the geometry to add
    * @jts InteriorPointLine#addInterior(Geometry)
    */
@@ -73,7 +74,6 @@ export class InteriorPointLine {
    * Tests the endpoint vertices
    * defined by a linear Geometry for the best inside point.
    * If a Geometry is not of dimension 1 it is not tested.
-   *
    * @param geom the geometry to add
    * @jts InteriorPointLine#addEndpoints(Geometry)
    */
@@ -118,10 +118,12 @@ export class InteriorPointLine {
 }
 
 /**
- * Computes an interior point for the linear components of a Geometry.
+ * Computes an interior point for the
+ * linear components of a Geometry.
  *
  * @param geom the geometry to compute
- * @return the computed interior point, or null if the geometry has no linear components
+ * @return the computed interior point,
+ * or <code>null</code> if the geometry has no linear components
  * @jts InteriorPointLine#getInteriorPoint(Geometry)
  * @jts-deviate module-level name (avoids colliding with the other modules' factories).
  */

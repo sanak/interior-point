@@ -1,10 +1,11 @@
 //! Computes a point in the interior of an linear geometry.
-//!
-//! # Algorithm
-//!
-//! - Find an interior vertex which is closest to the centroid of the linestring.
-//! - If there is no interior vertex, find the endpoint which is closest to the
-//!   centroid.
+//! <h2>Algorithm</h2>
+//! <ul>
+//! <li>Find an interior vertex which is closest to
+//! the centroid of the linestring.
+//! <li>If there is no interior vertex, find the endpoint which is
+//! closest to the centroid.
+//! </ul>
 //!
 //! @jts InteriorPointLine
 
@@ -39,10 +40,10 @@ impl InteriorPointLine {
         self.interior_point
     }
 
-    /// Tests the interior vertices (if any) defined by a linear Geometry for
-    /// the best inside point. If a Geometry is not of dimension 1 it is not
-    /// tested.
-    ///
+    /// Tests the interior vertices (if any)
+    /// defined by a linear Geometry for the best inside point.
+    /// If a Geometry is not of dimension 1 it is not tested.
+    /// @param geom the geometry to add
     /// @jts InteriorPointLine#addInterior(Geometry)
     fn add_interior_geometry(&mut self, geom: &Geometry<f64>) {
         if is_geometry_empty(geom) {
@@ -77,9 +78,10 @@ impl InteriorPointLine {
         }
     }
 
-    /// Tests the endpoint vertices defined by a linear Geometry for the best
-    /// inside point. If a Geometry is not of dimension 1 it is not tested.
-    ///
+    /// Tests the endpoint vertices
+    /// defined by a linear Geometry for the best inside point.
+    /// If a Geometry is not of dimension 1 it is not tested.
+    /// @param geom the geometry to add
     /// @jts InteriorPointLine#addEndpoints(Geometry)
     fn add_endpoints_geometry(&mut self, geom: &Geometry<f64>) {
         if is_geometry_empty(geom) {
@@ -126,11 +128,12 @@ impl InteriorPointLine {
     }
 }
 
-/// Computes an interior point for the linear components of a Geometry.
+/// Computes an interior point for the
+/// linear components of a Geometry.
 ///
-/// Returns the computed interior point, or `None` if the geometry has no
-/// linear components.
-///
+/// @param geom the geometry to compute
+/// @return the computed interior point,
+/// or <code>None</code> if the geometry has no linear components
 /// @jts InteriorPointLine#getInteriorPoint(Geometry)
 /// @jts-deviate module-level name (avoids colliding with the other modules' factories).
 pub(crate) fn interior_point_line(geom: &Geometry<f64>) -> Option<Coord<f64>> {
