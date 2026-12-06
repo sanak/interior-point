@@ -1,5 +1,4 @@
-//! Implements various fundamental Computational Geometric algorithms using
-//! [`DD`] arithmetic.
+//! Implements basic computational geometry algorithms using {@link DD} arithmetic.
 //!
 //! @jts CGAlgorithmsDD
 
@@ -7,20 +6,35 @@ use geo_types::Coord;
 
 use crate::math::dd::DD;
 
-/// Returns the index of the direction of the point `q` relative to
-/// a vector specified by `p1-p2`.
+/// Returns the index of the direction of the point {@code q} relative to
+/// a vector specified by {@code p1-p2}.
 ///
-/// Returns 1 if q is counter-clockwise (left) from p1-p2,
-/// -1 if q is clockwise (right) from p1-p2,
-/// 0 if q is collinear with p1-p2.
+/// @param p1 the origin point of the vector
+/// @param p2 the final point of the vector
+/// @param q the point to compute the direction to
+///
+/// @return {@code 1} if q is counter-clockwise (left) from p1-p2
+///         {@code -1} if q is clockwise (right) from p1-p2
+///         {@code 0} if q is collinear with p1-p2
 ///
 /// @jts CGAlgorithmsDD#orientationIndex(Coordinate,Coordinate,Coordinate)
 pub(crate) fn orientation_index_coordinate(p1: Coord<f64>, p2: Coord<f64>, q: Coord<f64>) -> i32 {
     orientation_index_double(p1.x, p1.y, p2.x, p2.y, q.x, q.y)
 }
 
-/// Returns the index of the direction of the point `q` relative to
-/// a vector specified by `p1-p2`.
+/// Returns the index of the direction of the point {@code q} relative to
+/// a vector specified by {@code p1-p2}.
+///
+/// @param p1x the x ordinate of the vector origin point
+/// @param p1y the y ordinate of the vector origin point
+/// @param p2x the x ordinate of the vector final point
+/// @param p2y the y ordinate of the vector final point
+/// @param qx the x ordinate of the query point
+/// @param qy the y ordinate of the query point
+///
+/// @return 1 if q is counter-clockwise (left) from p1-p2
+///        -1 if q is clockwise (right) from p1-p2
+///         0 if q is collinear with p1-p2
 ///
 /// @jts CGAlgorithmsDD#orientationIndex(double,double,double,double,double,double)
 pub(crate) fn orientation_index_double(
@@ -55,17 +69,33 @@ pub(crate) fn orientation_index_double(
     dx1.signum()
 }
 
+/// A value which is safely greater than the
+/// relative round-off error in double-precision numbers
+///
 /// @jts CGAlgorithmsDD#DP_SAFE_EPSILON
 const DP_SAFE_EPSILON: f64 = 1e-15;
 
 /// A filter for computing the orientation index of three coordinates.
-///
-/// If the orientation can be computed safely using standard DP arithmetic,
-/// this routine returns the orientation index. Otherwise, a value i > 1 is
-/// returned, and the orientation index must be computed using some other more
-/// robust method.
-///
+/// <p>
+/// If the orientation can be computed safely using standard DP
+/// arithmetic, this routine returns the orientation index.
+/// Otherwise, a value i > 1 is returned.
+/// In this case the orientation index must
+/// be computed using some other more robust method.
+/// The filter is fast to compute, so can be used to
+/// avoid the use of slower robust methods except when they are really needed,
+/// thus providing better average performance.
+/// <p>
 /// Uses an approach due to Jonathan Shewchuk, which is in the public domain.
+///
+/// @param pax A coordinate
+/// @param pay A coordinate
+/// @param pbx B coordinate
+/// @param pby B coordinate
+/// @param pcx C coordinate
+/// @param pcy C coordinate
+/// @return the orientation index if it can be computed safely
+/// @return i > 1 if the orientation index cannot be computed safely
 ///
 /// @jts CGAlgorithmsDD#orientationIndexFilter(double,double,double,double,double,double)
 fn orientation_index_filter(pax: f64, pay: f64, pbx: f64, pby: f64, pcx: f64, pcy: f64) -> i32 {

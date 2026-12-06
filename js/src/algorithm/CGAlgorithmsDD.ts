@@ -3,22 +3,22 @@ import type { Coordinate } from "../GeometryAdapter.ts";
 import { DD } from "../math/DD.ts";
 
 /**
- * Implements various fundamental Computational Geometric algorithms using
- * {@link DD} arithmetic.
+ * Implements basic computational geometry algorithms using {@link DD} arithmetic.
  *
  * @jts CGAlgorithmsDD
  */
 
 /**
- * Returns the index of the direction of the point <code>q</code> relative to
- * a vector specified by <code>p1-p2</code>.
+ * Returns the index of the direction of the point {@code q} relative to
+ * a vector specified by {@code p1-p2}.
  *
  * @param p1 the origin point of the vector
  * @param p2 the final point of the vector
  * @param q the point to compute the direction to
- * @return 1 if q is counter-clockwise (left) from p1-p2
- *        -1 if q is clockwise (right) from p1-p2
- *         0 if q is collinear with p1-p2
+ *
+ * @return {@code 1} if q is counter-clockwise (left) from p1-p2
+ *         {@code -1} if q is clockwise (right) from p1-p2
+ *         {@code 0} if q is collinear with p1-p2
  * @jts CGAlgorithmsDD#orientationIndex(Coordinate,Coordinate,Coordinate)
  */
 export function orientationIndexCoordinate(p1: Coordinate, p2: Coordinate, q: Coordinate): number {
@@ -26,8 +26,15 @@ export function orientationIndexCoordinate(p1: Coordinate, p2: Coordinate, q: Co
 }
 
 /**
- * Returns the index of the direction of the point <code>q</code> relative to
- * a vector specified by <code>p1-p2</code>.
+ * Returns the index of the direction of the point {@code q} relative to
+ * a vector specified by {@code p1-p2}.
+ *
+ * @param p1x the x ordinate of the vector origin point
+ * @param p1y the y ordinate of the vector origin point
+ * @param p2x the x ordinate of the vector final point
+ * @param p2y the y ordinate of the vector final point
+ * @param qx the x ordinate of the query point
+ * @param qy the y ordinate of the query point
  *
  * @return 1 if q is counter-clockwise (left) from p1-p2
  *        -1 if q is clockwise (right) from p1-p2
@@ -57,7 +64,11 @@ export function orientationIndexDouble(
   return dx1.selfMultiplyDD(dy2).selfSubtractDD(dy1.selfMultiplyDD(dx2)).signum();
 }
 
-/** @jts CGAlgorithmsDD#DP_SAFE_EPSILON */
+/**
+ * A value which is safely greater than the
+ * relative round-off error in double-precision numbers
+ * @jts CGAlgorithmsDD#DP_SAFE_EPSILON
+ */
 const DP_SAFE_EPSILON = 1e-15;
 
 /**
@@ -68,10 +79,20 @@ const DP_SAFE_EPSILON = 1e-15;
  * Otherwise, a value i > 1 is returned.
  * In this case the orientation index must
  * be computed using some other more robust method.
+ * The filter is fast to compute, so can be used to
+ * avoid the use of slower robust methods except when they are really needed,
+ * thus providing better average performance.
  * <p>
  * Uses an approach due to Jonathan Shewchuk, which is in the public domain.
  *
- * @return the orientation index if it can be computed safely, or i > 1 if it cannot
+ * @param pax A coordinate
+ * @param pay A coordinate
+ * @param pbx B coordinate
+ * @param pby B coordinate
+ * @param pcx C coordinate
+ * @param pcy C coordinate
+ * @return the orientation index if it can be computed safely
+ * @return i > 1 if the orientation index cannot be computed safely
  * @jts CGAlgorithmsDD#orientationIndexFilter(double,double,double,double,double,double)
  */
 function orientationIndexFilter(pax: number, pay: number, pbx: number, pby: number, pcx: number, pcy: number): number {
