@@ -66,6 +66,15 @@ export default defineConfig({
           { text: "docs.rs", link: "https://docs.rs/interior-point" },
           { text: "CHANGELOG (TypeScript)", link: "https://github.com/sanak/interior-point/blob/main/js/CHANGELOG.md" },
           { text: "CHANGELOG (Rust)", link: "https://github.com/sanak/interior-point/blob/main/rs/CHANGELOG.md" },
+          {
+            text: "Talks",
+            items: [
+              {
+                text: "FOSS4G 2026 Hiroshima",
+                link: "https://sanak.github.io/interior-point/slides/foss4g-2026-hiroshima/",
+              },
+            ],
+          },
         ],
       },
     ],
