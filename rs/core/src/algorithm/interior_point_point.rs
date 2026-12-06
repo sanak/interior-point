@@ -1,7 +1,5 @@
 //! Computes a point in the interior of an point geometry.
-//!
-//! # Algorithm
-//!
+//! <h2>Algorithm</h2>
 //! Find a point which is closest to the centroid of the geometry.
 //!
 //! @jts InteriorPointPoint
@@ -31,7 +29,7 @@ impl InteriorPointPoint {
 
     /// Tests the point(s) defined by a Geometry for the best inside point.
     /// If a Geometry is not of dimension 0 it is not tested.
-    ///
+    /// @param geom the geometry to add
     /// @jts InteriorPointPoint#add(Geometry)
     fn add_geometry(&mut self, geom: &Geometry<f64>) {
         if is_geometry_empty(geom) {
@@ -67,21 +65,18 @@ impl InteriorPointPoint {
         }
     }
 
-    /// Gets the computed interior point.
-    ///
-    /// Returns the computed interior point, or `None` if the input geometry is empty.
-    ///
     /// @jts InteriorPointPoint#getInteriorPoint()
     pub(crate) fn get_interior_point(&self) -> Option<Coord<f64>> {
         self.interior_point
     }
 }
 
-/// Computes an interior point for the puntal components of a Geometry.
+/// Computes an interior point for the
+/// puntal components of a Geometry.
 ///
-/// Returns the computed interior point, or `None` if the geometry has no
-/// puntal components.
-///
+/// @param geom the geometry to compute
+/// @return the computed interior point,
+/// or <code>None</code> if the geometry has no puntal components
 /// @jts InteriorPointPoint#getInteriorPoint(Geometry)
 /// @jts-deviate module-level name (avoids colliding with the other modules' factories).
 pub(crate) fn interior_point_point(geom: &Geometry<f64>) -> Option<Coord<f64>> {

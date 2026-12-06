@@ -25,7 +25,6 @@ export class InteriorPointPoint {
   /**
    * Tests the point(s) defined by a Geometry for the best inside point.
    * If a Geometry is not of dimension 0 it is not tested.
-   *
    * @param geom the geometry to add
    * @jts InteriorPointPoint#add(Geometry)
    */
@@ -62,22 +61,19 @@ export class InteriorPointPoint {
     }
   }
 
-  /**
-   * Gets the computed interior point.
-   *
-   * @return the computed interior point, or null if the input geometry is empty
-   * @jts InteriorPointPoint#getInteriorPoint()
-   */
+  /** @jts InteriorPointPoint#getInteriorPoint() */
   getInteriorPoint(): Coordinate | null {
     return this.interiorPoint;
   }
 }
 
 /**
- * Computes an interior point for the puntal components of a Geometry.
+ * Computes an interior point for the
+ * puntal components of a Geometry.
  *
  * @param geom the geometry to compute
- * @return the computed interior point, or null if the geometry has no puntal components
+ * @return the computed interior point,
+ * or <code>null</code> if the geometry has no puntal components
  * @jts InteriorPointPoint#getInteriorPoint(Geometry)
  * @jts-deviate module-level name (avoids colliding with the other modules' factories).
  */
