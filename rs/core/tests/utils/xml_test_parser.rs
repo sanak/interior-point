@@ -88,7 +88,7 @@ pub fn parse_xml_test_cases(path: &str, op: &str) -> Vec<XmlTestCase> {
     loop {
         match reader.read_event() {
             Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
-                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                let name = e.name().as_ref().to_string();
                 match name.as_str() {
                     "case" => {
                         in_case = true;
@@ -102,8 +102,8 @@ pub fn parse_xml_test_cases(path: &str, op: &str) -> Vec<XmlTestCase> {
                     }
                     "op" if in_case => {
                         for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"name" {
-                                op_name = String::from_utf8_lossy(&attr.value).to_string();
+                            if attr.key.as_ref() == "name" {
+                                op_name = attr.value.to_string();
                             }
                         }
                         current_tag = name;
@@ -113,7 +113,7 @@ pub fn parse_xml_test_cases(path: &str, op: &str) -> Vec<XmlTestCase> {
             }
             Ok(Event::Text(ref e)) => {
                 if in_case {
-                    let text = e.unescape().unwrap().to_string();
+                    let text = e.xml10_content().to_string();
                     match current_tag.as_str() {
                         "desc" => desc.push_str(&text),
                         "a" => input_wkt.push_str(&text),
@@ -122,8 +122,11 @@ pub fn parse_xml_test_cases(path: &str, op: &str) -> Vec<XmlTestCase> {
                     }
                 }
             }
+            Ok(Event::GeneralRef(ref e)) if in_case => {
+                panic!("{path}: entity reference &{}; is not supported", e.as_ref());
+            }
             Ok(Event::End(ref e)) => {
-                let name = String::from_utf8_lossy(e.name().as_ref()).to_string();
+                let name = e.name().as_ref().to_string();
                 if name == "case" && in_case {
                     assert_eq!(
                         op_name,
