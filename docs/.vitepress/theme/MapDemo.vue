@@ -127,6 +127,8 @@ const addLayers = () => {
 onMounted(async () => {
   maplibregl = await import("maplibre-gl");
   await import("maplibre-gl/dist/maplibre-gl.css");
+  const { default: workerUrl } = await import("maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url");
+  maplibregl.setWorkerUrl(workerUrl);
 
   map = new maplibregl.Map({
     container: mapContainer.value as HTMLElement,

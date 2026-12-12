@@ -13,5 +13,11 @@ declare module "*?url" {
   export default url;
 }
 
+/** `import url from "./worker.mjs?worker&url"` — the bundled worker's URL. */
+declare module "*?worker&url" {
+  const url: string;
+  export default url;
+}
+
 /** `import "maplibre-gl/dist/maplibre-gl.css"` — imported for its side effect. */
 declare module "*.css";

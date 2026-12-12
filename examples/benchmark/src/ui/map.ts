@@ -1,6 +1,7 @@
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
 import type { GeoJSONSource } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import type { Position } from "geojson";
 import type { Dataset } from "../types.ts";
 import { ADAPTER_COLORS, ADAPTERS } from "../adapters/index.ts";
@@ -8,6 +9,8 @@ import { boundsOf } from "../data/geometry.ts";
 import { datasetCollection, pointsCollection, styleUrl } from "./mapData.ts";
 import { groupPointHits, pointLayerId, resolveHits } from "./hits.ts";
 import { attributePopupHtml, pointPopupHtml } from "./popup.ts";
+
+maplibregl.setWorkerUrl(workerUrl);
 
 export interface BenchmarkMap {
   setDataset(dataset: Dataset): void;
