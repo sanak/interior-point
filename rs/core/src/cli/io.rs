@@ -154,9 +154,50 @@ fn type_member(value: &Value) -> Option<&str> {
 /// Re-renders the member as text for `geojson`, which reads `serde_json`'s tree.
 /// `float_roundtrip` on both JSON crates keeps the coordinates exact.
 fn parse_geometry(value: &Value) -> Result<Geometry<f64>, InputError> {
+    check_positions(value)?;
     let text = serde_json_lenient::to_string(value).map_err(|e| InputError(e.to_string()))?;
     let parsed = geojson::Geometry::from_str(&text).map_err(|e| InputError(e.to_string()))?;
     Geometry::<f64>::try_from(parsed).map_err(|e| InputError(e.to_string()))
+}
+
+/// `geojson` checks the length of a Point's position only; converting any other
+/// geometry reads `[0]` and `[1]` of each position and panics on a shorter one.
+fn check_positions(value: &Value) -> Result<(), InputError> {
+    let depth = match type_member(value) {
+        Some("Point") => 0,
+        Some("MultiPoint" | "LineString") => 1,
+        Some("MultiLineString" | "Polygon") => 2,
+        Some("MultiPolygon") => 3,
+        Some("GeometryCollection") => {
+            if let Some(Value::Array(geometries)) = value.get("geometries") {
+                geometries.iter().try_for_each(check_positions)?;
+            }
+            return Ok(());
+        }
+        _ => return Ok(()),
+    };
+    value.get("coordinates").map_or(Ok(()), |coordinates| {
+        check_position_array(coordinates, depth)
+    })
+}
+
+/// Anything that is not an array is left for `geojson` to reject.
+fn check_position_array(value: &Value, depth: usize) -> Result<(), InputError> {
+    let Value::Array(items) = value else {
+        return Ok(());
+    };
+    if depth > 0 {
+        return items
+            .iter()
+            .try_for_each(|item| check_position_array(item, depth - 1));
+    }
+    if items.len() < 2 {
+        return Err(InputError(format!(
+            "A position must contain two or more elements, but got `{}`",
+            items.len()
+        )));
+    }
+    Ok(())
 }
 
 /// Splits a Feature into its geometry and the members carried to the output.

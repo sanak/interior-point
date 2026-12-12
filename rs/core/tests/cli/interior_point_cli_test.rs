@@ -728,6 +728,45 @@ mod run_tests {
     }
 
     #[test]
+    fn short_position_exit_one_naming_its_length() {
+        for (input, length) in [
+            (r#"{"type":"Point","coordinates":[1]}"#, 1),
+            (r#"{"type":"Point","coordinates":[]}"#, 0),
+            (r#"{"type":"MultiPoint","coordinates":[[1]]}"#, 1),
+            (r#"{"type":"LineString","coordinates":[[0,0],[1]]}"#, 1),
+            (
+                r#"{"type":"MultiLineString","coordinates":[[[0,0],[]]]}"#,
+                0,
+            ),
+            (
+                r#"{"type":"Polygon","coordinates":[[[0,0],[1],[1,1],[0,0]]]}"#,
+                1,
+            ),
+            (
+                r#"{"type":"MultiPolygon","coordinates":[[[[0,0],[1],[1,1],[0,0]]]]}"#,
+                1,
+            ),
+            (
+                r#"{"type":"GeometryCollection","geometries":[{"type":"MultiPoint","coordinates":[[1]]}]}"#,
+                1,
+            ),
+            (
+                r#"{"type":"Feature","properties":null,"geometry":{"type":"LineString","coordinates":[[0,0],[1]]}}"#,
+                1,
+            ),
+        ] {
+            let (code, out, err) = drive(&["-i", input], "");
+            assert_eq!(code, 1, "{input}");
+            assert!(out.is_empty(), "{input}");
+            assert_eq!(
+                err,
+                format!("A position must contain two or more elements, but got `{length}`\n"),
+                "{input}"
+            );
+        }
+    }
+
+    #[test]
     fn missing_file_exit_one_stdout_empty_stderr_non_empty() {
         let (code, out, err) = drive(&["-i", "/nope/missing.geojson"], "");
         assert_eq!(code, 1);

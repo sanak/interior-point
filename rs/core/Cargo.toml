@@ -30,7 +30,7 @@ cli = [
 [dependencies]
 geo-types.workspace = true
 wkt = { version = "0.15", optional = true }
-geojson = { version = "0.24", optional = true }
+geojson = { version = "1.0", optional = true }
 # For `Value::deserialize`, which the strict-JSON parse in `cli::io` needs: the
 # `Deserialize` trait has to be in scope, and `serde_json_lenient` re-exports
 # neither it nor the `serde` crate.

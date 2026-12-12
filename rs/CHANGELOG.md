@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `cli` feature uses `geojson` 1.0. A GeoJSON coordinate that is not a
+  number is now reported in `geojson`'s new words, for example
+  `Error while deserializing GeoJSON: invalid type: string "a", expected a coordinate element (number or array) at line 1 column 34`;
+  the exit code is still 1. A position with fewer than two elements is reported
+  as before.
+
 ### Fixed
 
 - `interior_point` and `centroid_first_interior_point` return `None` for a
