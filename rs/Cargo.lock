@@ -458,7 +458,7 @@ dependencies = [
 
 [[package]]
 name = "interior-point"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "clap",
  "criterion",
@@ -474,7 +474,7 @@ dependencies = [
 
 [[package]]
 name = "interior-point-wasm"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "geo-types",
  "interior-point",
