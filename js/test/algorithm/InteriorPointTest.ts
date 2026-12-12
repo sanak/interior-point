@@ -191,3 +191,203 @@ describe("InteriorPointArea - polygon with a hole (shared shell envelope)", () =
     assert.deepEqual(interiorPoint(withHole), [1, 5]);
   });
 });
+
+describe("InteriorPoint - NaN ordinates", () => {
+  // JTS throws a NullPointerException for these: a NaN length leaves the
+  // centroid null, and InteriorPointLine passes it to `distance`.
+  const lines: [string, Geometry][] = [
+    [
+      "a LineString with a NaN x",
+      {
+        type: "LineString",
+        coordinates: [
+          [0, 0],
+          [NaN, 1],
+          [2, 2],
+        ],
+      },
+    ],
+    [
+      "a LineString with a NaN y",
+      {
+        type: "LineString",
+        coordinates: [
+          [0, 0],
+          [1, NaN],
+          [2, 2],
+        ],
+      },
+    ],
+    [
+      "a LineString of NaN vertices only",
+      {
+        type: "LineString",
+        coordinates: [
+          [NaN, NaN],
+          [NaN, NaN],
+        ],
+      },
+    ],
+    [
+      "a MultiLineString with a NaN in one member",
+      {
+        type: "MultiLineString",
+        coordinates: [
+          [
+            [0, 0],
+            [NaN, 1],
+            [2, 2],
+          ],
+          [
+            [5, 5],
+            [6, 6],
+          ],
+        ],
+      },
+    ],
+  ];
+  for (const [label, geometry] of lines) {
+    it(`returns null for ${label}`, () => {
+      assert.equal(interiorPoint(geometry), null);
+    });
+  }
+
+  // Expected values are JTS's own answers.
+  it("returns a vertex for a GeometryCollection whose point gives the centroid", () => {
+    assert.deepEqual(
+      interiorPoint({
+        type: "GeometryCollection",
+        geometries: [
+          {
+            type: "LineString",
+            coordinates: [
+              [0, 0],
+              [NaN, 1],
+              [2, 2],
+            ],
+          },
+          { type: "Point", coordinates: [1, 1] },
+        ],
+      }),
+      [0, 0],
+    );
+  });
+
+  const polygons: [string, Geometry, number[]][] = [
+    [
+      "a Polygon with a NaN x on its shell",
+      {
+        type: "Polygon",
+        coordinates: [
+          [
+            [0, 0],
+            [10, 0],
+            [NaN, 5],
+            [10, 10],
+            [0, 10],
+            [0, 0],
+          ],
+        ],
+      },
+      [0, 0],
+    ],
+    [
+      "a Polygon with a NaN x on its hole",
+      {
+        type: "Polygon",
+        coordinates: [
+          [
+            [0, 0],
+            [10, 0],
+            [10, 10],
+            [0, 10],
+            [0, 0],
+          ],
+          [
+            [2, 2],
+            [NaN, 4],
+            [4, 4],
+            [4, 2],
+            [2, 2],
+          ],
+        ],
+      },
+      [5, 7],
+    ],
+    [
+      "a MultiPolygon with a NaN x in one member",
+      {
+        type: "MultiPolygon",
+        coordinates: [
+          [
+            [
+              [0, 0],
+              [10, 0],
+              [NaN, 5],
+              [10, 10],
+              [0, 10],
+              [0, 0],
+            ],
+          ],
+          [
+            [
+              [20, 0],
+              [30, 0],
+              [30, 10],
+              [20, 10],
+              [20, 0],
+            ],
+          ],
+        ],
+      },
+      [25, 5],
+    ],
+  ];
+  for (const [label, geometry, expected] of polygons) {
+    it(`returns JTS's point for ${label}`, () => {
+      assert.deepEqual(interiorPoint(geometry), expected);
+    });
+  }
+
+  it("sorts a NaN crossing last, as Double.compare does", () => {
+    // A comparator returning NaN leaves the crossings unsorted, which pairs
+    // them wrongly and moves the midpoint.
+    assert.deepEqual(
+      interiorPoint({
+        type: "Polygon",
+        coordinates: [
+          [
+            [3, 5],
+            [NaN, 7],
+            [5, 9],
+            [10, 0],
+            [10, 2],
+            [2, 10],
+            [0, 4],
+            [3, 5],
+          ],
+        ],
+      }),
+      [3.3333333333333335, 6],
+    );
+  });
+
+  it("keeps JTS's assertion for a NaN y on a Polygon's shell", () => {
+    assert.throws(
+      () =>
+        interiorPoint({
+          type: "Polygon",
+          coordinates: [
+            [
+              [0, 0],
+              [10, 0],
+              [10, NaN],
+              [0, 10],
+              [0, 0],
+            ],
+          ],
+        }),
+      AssertionFailedError,
+    );
+  });
+});

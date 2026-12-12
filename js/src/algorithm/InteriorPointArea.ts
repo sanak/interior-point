@@ -260,7 +260,10 @@ export class InteriorPointPolygon {
     assertTrue(0 === crossings.length % 2, "Interior Point robustness failure: odd number of scanline crossings");
 
     // The default sort is lexicographic; the numeric comparator is mandatory.
-    crossings.sort((a, b) => a - b);
+    // Like Java's `Double::compare`, it sorts NaN last, where `a - b` would return NaN.
+    crossings.sort((a, b) =>
+      Number.isNaN(a) || Number.isNaN(b) ? Number(Number.isNaN(a)) - Number(Number.isNaN(b)) : a - b,
+    );
     /*
      * Entries in crossings list are expected to occur in pairs representing a
      * section of the scan line interior to the polygon (which may be zero-length)

@@ -115,12 +115,12 @@ impl InteriorPointLine {
     }
 
     /// @jts InteriorPointLine#add(Coordinate)
+    /// @jts-deviate a NaN ordinate leaves `centroid` None; JTS throws a NullPointerException, this adds no point.
     fn add(&mut self, point: Coord<f64>) {
-        let dist = distance(
-            point,
-            self.centroid
-                .expect("centroid is set for a non-empty input"),
-        );
+        let Some(centroid) = self.centroid else {
+            return;
+        };
+        let dist = distance(point, centroid);
         if dist < self.min_distance {
             self.interior_point = Some(point);
             self.min_distance = dist;

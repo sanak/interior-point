@@ -44,6 +44,14 @@ let empty = Geometry::GeometryCollection(GeometryCollection::<f64>(vec![]));
 assert_eq!(interior_point::interior_point(&empty), None);
 ```
 
+A line with a NaN ordinate has no centroid to measure its vertices against, so it returns `None` as well, where JTS
+throws a `NullPointerException`:
+
+```rust
+let nan_line = geo_types::LineString::from(vec![(0.0, 0.0), (f64::NAN, 1.0), (2.0, 2.0)]);
+assert_eq!(interior_point::interior_point(&nan_line.into()), None);
+```
+
 ## `verify_interior_point(point, geometry)`
 
 Checks a point against the geometry it was computed from, using a point-in-polygon locator that shares no code with the algorithm that produced the point. It answers a question about this crate's output, not about the input's OGC validity — an invalid geometry can still yield a point that verifies.

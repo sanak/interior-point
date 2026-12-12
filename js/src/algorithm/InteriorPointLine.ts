@@ -106,10 +106,13 @@ export class InteriorPointLine {
     this.add(pts[pts.length - 1]);
   }
 
-  /** @jts InteriorPointLine#add(Coordinate) */
+  /**
+   * @jts InteriorPointLine#add(Coordinate)
+   * @jts-deviate a NaN ordinate leaves `centroid` null; JTS throws a NullPointerException, this adds no point.
+   */
   private add(point: Coordinate): void {
-    // `centroid` is null only for an empty input, which never reaches here.
-    const dist = distance(point, this.centroid as Coordinate);
+    if (this.centroid === null) return;
+    const dist = distance(point, this.centroid);
     if (dist < this.minDistance) {
       this.interiorPoint = [...point];
       this.minDistance = dist;

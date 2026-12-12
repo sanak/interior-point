@@ -7,7 +7,9 @@
 #[path = "../utils/mod.rs"]
 mod utils;
 
-use geo_types::{Coord, Geometry, LineString, MultiLineString, Polygon};
+use geo_types::{
+    Coord, Geometry, GeometryCollection, LineString, MultiLineString, MultiPolygon, Point, Polygon,
+};
 use interior_point::interior_point;
 use utils::xml_test_parser::parse_xml_test_cases;
 
@@ -168,4 +170,168 @@ fn test_polygon_with_hole() {
         interior_point(&geom),
         Some(Coord { x: 1.0, y: 5.0 }),
     );
+}
+
+// ───────────────────────────────────────────────────────────────────────────
+// NaN ordinates
+// ───────────────────────────────────────────────────────────────────────────
+
+fn line(pts: Vec<(f64, f64)>) -> LineString<f64> {
+    LineString::from(pts)
+}
+
+/// JTS throws a NullPointerException for these: a NaN length leaves the
+/// centroid null, and InteriorPointLine passes it to `distance`.
+#[test]
+fn test_nan_lines_return_none() {
+    let nan = f64::NAN;
+    let cases: Vec<(&str, Geometry<f64>)> = vec![
+        (
+            "a LineString with a NaN x",
+            line(vec![(0.0, 0.0), (nan, 1.0), (2.0, 2.0)]).into(),
+        ),
+        (
+            "a LineString with a NaN y",
+            line(vec![(0.0, 0.0), (1.0, nan), (2.0, 2.0)]).into(),
+        ),
+        (
+            "a LineString of NaN vertices only",
+            line(vec![(nan, nan), (nan, nan)]).into(),
+        ),
+        (
+            "a MultiLineString with a NaN in one member",
+            MultiLineString::new(vec![
+                line(vec![(0.0, 0.0), (nan, 1.0), (2.0, 2.0)]),
+                line(vec![(5.0, 5.0), (6.0, 6.0)]),
+            ])
+            .into(),
+        ),
+    ];
+    for (desc, geom) in cases {
+        check(desc, interior_point(&geom), None);
+    }
+}
+
+// Expected values below are JTS's own answers.
+
+#[test]
+fn test_nan_line_in_collection_with_point() {
+    let geom = Geometry::GeometryCollection(GeometryCollection::new_from(vec![
+        line(vec![(0.0, 0.0), (f64::NAN, 1.0), (2.0, 2.0)]).into(),
+        Point::new(1.0, 1.0).into(),
+    ]));
+    check(
+        "a GeometryCollection whose point gives the centroid",
+        interior_point(&geom),
+        Some(Coord { x: 0.0, y: 0.0 }),
+    );
+}
+
+#[test]
+fn test_nan_polygons() {
+    let nan = f64::NAN;
+    let square = || {
+        line(vec![
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, 10.0),
+            (0.0, 10.0),
+            (0.0, 0.0),
+        ])
+    };
+    let notched = || {
+        Polygon::new(
+            line(vec![
+                (0.0, 0.0),
+                (10.0, 0.0),
+                (nan, 5.0),
+                (10.0, 10.0),
+                (0.0, 10.0),
+                (0.0, 0.0),
+            ]),
+            vec![],
+        )
+    };
+    let cases: Vec<(&str, Geometry<f64>, Coord<f64>)> = vec![
+        (
+            "a Polygon with a NaN x on its shell",
+            notched().into(),
+            Coord { x: 0.0, y: 0.0 },
+        ),
+        (
+            "a Polygon with a NaN x on its hole",
+            Polygon::new(
+                square(),
+                vec![line(vec![
+                    (2.0, 2.0),
+                    (nan, 4.0),
+                    (4.0, 4.0),
+                    (4.0, 2.0),
+                    (2.0, 2.0),
+                ])],
+            )
+            .into(),
+            Coord { x: 5.0, y: 7.0 },
+        ),
+        (
+            "a MultiPolygon with a NaN x in one member",
+            MultiPolygon::new(vec![
+                notched(),
+                Polygon::new(
+                    line(vec![
+                        (20.0, 0.0),
+                        (30.0, 0.0),
+                        (30.0, 10.0),
+                        (20.0, 10.0),
+                        (20.0, 0.0),
+                    ]),
+                    vec![],
+                ),
+            ])
+            .into(),
+            Coord { x: 25.0, y: 5.0 },
+        ),
+        // A comparator that cannot order NaN leaves the crossings unsorted,
+        // which pairs them wrongly and moves the midpoint.
+        (
+            "a NaN crossing sorted last, as Double.compare does",
+            Polygon::new(
+                line(vec![
+                    (3.0, 5.0),
+                    (nan, 7.0),
+                    (5.0, 9.0),
+                    (10.0, 0.0),
+                    (10.0, 2.0),
+                    (2.0, 10.0),
+                    (0.0, 4.0),
+                    (3.0, 5.0),
+                ]),
+                vec![],
+            )
+            .into(),
+            Coord {
+                x: 3.3333333333333335,
+                y: 6.0,
+            },
+        ),
+    ];
+    for (desc, geom, expected) in cases {
+        check(desc, interior_point(&geom), Some(expected));
+    }
+}
+
+#[test]
+#[should_panic(expected = "Interior Point robustness failure: odd number of scanline crossings")]
+fn test_nan_y_polygon_keeps_jts_assertion() {
+    let poly = Polygon::new(
+        line(vec![
+            (0.0, 0.0),
+            (10.0, 0.0),
+            (10.0, f64::NAN),
+            (0.0, 10.0),
+            (0.0, 0.0),
+        ]),
+        vec![],
+    );
+    interior_point(&Geometry::Polygon(poly));
 }

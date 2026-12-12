@@ -48,6 +48,20 @@ interiorPoint(null); // => null
 interiorPoint({ type: "GeometryCollection", geometries: [] }); // => null
 ```
 
+A line with a NaN ordinate has no centroid to measure its vertices against, so it returns `null` as well, where JTS
+throws a `NullPointerException`:
+
+```typescript
+interiorPoint({
+  type: "LineString",
+  coordinates: [
+    [0, 0],
+    [NaN, 1],
+    [2, 2],
+  ],
+}); // => null
+```
+
 ## `verifyInteriorPoint(point, geometry)`
 
 Checks a point against the geometry it was computed from, using a point-in-polygon locator that shares no code with the algorithm that produced the point. It answers a question about this library's output, not about the input's OGC validity — an invalid geometry can still yield a point that verifies.

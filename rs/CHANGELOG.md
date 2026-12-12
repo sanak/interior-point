@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `interior_point` and `centroid_first_interior_point` return `None` for a
+  LineString or MultiLineString with a NaN ordinate instead of panicking. JTS
+  throws a `NullPointerException` there.
+- `interior_point` and `centroid_first_interior_point` no longer panic on a
+  Polygon with a NaN x ordinate, and return JTS's interior point for it.
+
 ## [1.0.0] - 2026-08-16
 
 ### Added

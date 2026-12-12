@@ -149,8 +149,9 @@ describe("scanPortAnchors", () => {
     // cannot live in `rs/core/tests/`. The verify surface adds one more: the verify sweep test's note that it
     // asserts the outcome is not `OffGeometry` where JTS's own helper asserts `contains`.
     // The Rust verify port adds one: the fixture sweep's note carrying the same
-    // deviation.
-    assert.equal(kinds["jts-deviate"], 30);
+    // deviation. InteriorPointLine#add's guard for a NaN-borne null centroid adds
+    // one per language.
+    assert.equal(kinds["jts-deviate"], 32);
     // The geometry adapters (6 in TypeScript, 4 in Rust — Rust needs no
     // Coordinate or Envelope alias but does define its own ring envelope, since
     // geo's BoundingRect is a dev-dependency), the Assert shim's 3,

@@ -265,7 +265,11 @@ impl<'a> InteriorPointPolygon<'a> {
             "Interior Point robustness failure: odd number of scanline crossings"
         );
 
-        crossings.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        // Like Java's `Double::compare`, sorts NaN last, where `partial_cmp` returns None.
+        crossings.sort_by(|a, b| {
+            a.partial_cmp(b)
+                .unwrap_or_else(|| a.is_nan().cmp(&b.is_nan()))
+        });
         /*
          * Entries in crossings list are expected to occur in pairs representing a
          * section of the scan line interior to the polygon (which may be zero-length)

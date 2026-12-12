@@ -6,6 +6,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `interiorPoint` and `centroidFirstInteriorPoint` return `null` for a LineString or
+  MultiLineString with a NaN ordinate instead of throwing a `TypeError`. JTS throws
+  a `NullPointerException` there.
+- A Polygon with a NaN x ordinate gets JTS's interior point. The scan-line
+  crossings were sorted with `a - b`, which cannot order NaN, so about one such
+  polygon in five got a different point.
+
 ## [1.0.0] - 2026-08-16
 
 ### Added

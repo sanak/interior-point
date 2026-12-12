@@ -282,6 +282,17 @@ mod tests {
     }
 
     #[test]
+    fn answers_none_for_a_line_with_a_nan_vertex_as_interior_point_does() {
+        let geom = Geometry::LineString(LineString::from(vec![
+            (0.0, 0.0),
+            (f64::NAN, 1.0),
+            (2.0, 2.0),
+        ]));
+        assert_eq!(interior_point(&geom), None);
+        assert_eq!(centroid_first_interior_point(&geom), None);
+    }
+
+    #[test]
     fn answers_none_for_every_empty_shape() {
         let empty_polygon = Geometry::Polygon(Polygon::new(LineString(vec![]), vec![]));
         let empty_multi_polygon = Geometry::MultiPolygon(MultiPolygon(vec![]));

@@ -384,3 +384,18 @@ describe("centroidFirstInteriorPoint - robustness", () => {
     });
   }
 });
+
+describe("centroidFirstInteriorPoint - NaN ordinates", () => {
+  it("returns null for a LineString with a NaN vertex, as interiorPoint does", () => {
+    const line: Geometry = {
+      type: "LineString",
+      coordinates: [
+        [0, 0],
+        [NaN, 1],
+        [2, 2],
+      ],
+    };
+    assert.equal(interiorPoint(line), null);
+    assert.equal(centroidFirstInteriorPoint(line), null);
+  });
+});
