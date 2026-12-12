@@ -29,7 +29,7 @@ cli = [
 
 [dependencies]
 geo-types.workspace = true
-wkt = { version = "0.11", optional = true }
+wkt = { version = "0.15", optional = true }
 geojson = { version = "0.24", optional = true }
 # For `Value::deserialize`, which the strict-JSON parse in `cli::io` needs: the
 # `Deserialize` trait has to be in scope, and `serde_json_lenient` re-exports
@@ -56,7 +56,7 @@ clap = { version = "4", optional = true, default-features = false, features = [
 ] }
 
 [dev-dependencies]
-wkt = "0.11"
+wkt = "0.15"
 quick-xml = "0.42"
 criterion = { version = "0.8", features = ["html_reports"] }
 
