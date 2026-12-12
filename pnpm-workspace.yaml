@@ -8,3 +8,9 @@ allowBuilds:
 overrides:
   # GHSA-2v37-7h3g-55p8. Capped at 3.x because postcss needs the CJS build.
   nanoid@<3.3.17: "^3.3.17"
+  # GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3 (extract-zip, no fix), GHSA-c475-qrg2-pj4r and others
+  # (basic-ftp), GHSA-mrhx-c7xc-m3w5 (zod): puppeteer-core 26 no longer depends on any of them.
+  # marp-cli 4.5.1 still asks for ^24.
+  "@marp-team/marp-cli>puppeteer-core": "^26.1.0"
+  # GHSA-238p-pmpm-9mq7. marp-core 4.4.0 still asks for ^0.17.
+  "@marp-team/marp-core>katex": "^0.18.2"
