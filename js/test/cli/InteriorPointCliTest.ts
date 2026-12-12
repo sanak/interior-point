@@ -794,3 +794,60 @@ describe("run --time", () => {
     assert.ok(!err.text.includes("time:"));
   });
 });
+
+// The same inputs, with the same exit codes and stdout, are in the Rust CLI's
+// tests. Only the error messages differ: each CLI's parsers word their own.
+describe("run on invalid input, as the Rust CLI does", () => {
+  const rejected = [
+    "POINT (a b)",
+    "POINT (Infinity 1)",
+    "LINESTRING (0 0, NaN 1, 2 2)",
+    '{"type":"Point","coordinates":["a",1]}',
+    '{"type":"Point","coordinates":[1,2,null]}',
+    '{"type":"Point","coordinates":[1e400,2]}',
+    '{"type":"Point","coordinates":[1]}',
+    '{"type":"Point","coordinates":[]}',
+    '{"type":"Point"}',
+    '{"type":"LineString","coordinates":[[0,0],[1]]}',
+    '{"type":"LineString","coordinates":[[0,0,5],[2,2,"x"]]}',
+    '{"type":"LineString","coordinates":5}',
+    '{"type":"MultiPoint","coordinates":[[1]]}',
+    '{"type":"MultiPoint","coordinates":[[]]}',
+    '{"type":"GeometryCollection"}',
+    '{"type":"GeometryCollection","geometries":[{"type":"Bogus"}]}',
+    '{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[1]}}',
+  ];
+  for (const input of rejected) {
+    it(`rejects ${input}: exit 1, stdout empty`, () => {
+      const out = capture();
+      const err = capture();
+      assert.equal(run(["-i", input], out.sink, err.sink, readStdinUnused), 1);
+      assert.equal(out.text, "");
+      assert.ok(err.text.length > 0);
+    });
+  }
+
+  // geo-types closes an open ring, and a polygon whose shell is empty is empty.
+  const accepted: [string, string][] = [
+    ["POLYGON ((0 0, 10 0, 10 10, 0 10))", "[5,5]"],
+    ["POLYGON ((0 0, 1 1))", "[0,0]"],
+    ['{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10]]]}', "[5,5]"],
+    ['{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4]],[[1,1],[1,2],[2,2]]]}', "[2,3]"],
+    ['{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4],[0,0]],[]]}', "[2,2]"],
+    ['{"type":"MultiPolygon","coordinates":[[[]],[[[0,0],[4,0],[4,4],[0,4],[0,0]]]]}', "[2,2]"],
+    // Both WKT readers take a literal too large for a double as infinity.
+    ["POINT (1e400 2)", "null"],
+    ['{"type":"Polygon","coordinates":[[]]}', "null"],
+    ['{"type":"Polygon","coordinates":[[],[[0,0],[4,0],[4,4],[0,4],[0,0]]]}', "null"],
+  ];
+  for (const [input, coordinates] of accepted) {
+    it(`computes ${input}: exit 0`, () => {
+      const out = capture();
+      const err = capture();
+      assert.equal(run(["-i", input], out.sink, err.sink, readStdinUnused), 0);
+      const expected = coordinates === "null" ? "null" : `{"type":"Point","coordinates":${coordinates}}`;
+      assert.equal(out.text, `${expected}\n`);
+      assert.equal(err.text, "");
+    });
+  }
+});

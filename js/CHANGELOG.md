@@ -6,8 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `interior-point` CLI rejects a position with fewer than two elements, or
+  with anything but a number in it, and exits 1, as the Rust CLI does. It used
+  to print `null` and exit 0 for input such as `POINT (a b)` or
+  `{"type":"Point","coordinates":[1]}`.
+
 ### Fixed
 
+- The `interior-point` CLI closes a polygon ring that does not end where it
+  starts, and gives `null` for a polygon whose shell is empty, as the Rust CLI
+  does. It used to exit 1 with an assertion failure or a `TypeError`.
 - `interiorPoint` and `centroidFirstInteriorPoint` return `null` for a LineString or
   MultiLineString with a NaN ordinate instead of throwing a `TypeError`. JTS throws
   a `NullPointerException` there.

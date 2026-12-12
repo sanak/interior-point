@@ -162,6 +162,10 @@ file's contents are classified by the same rule.
 GeoJSON input is accepted as a Geometry, a Feature, or a FeatureCollection. A WKT input holds one
 geometry.
 
+Every position needs two or more numbers. A shorter position, or one holding anything else, is
+unreadable input and exits 1. A ring that does not end where it starts is closed, and a polygon
+whose shell is empty has no interior point.
+
 ## Output
 
 GeoJSON output preserves the envelope the input arrived in. WKT output ignores the envelope and
@@ -188,7 +192,10 @@ out as they came.
 The two implementations agree byte for byte on result output, with these divergences:
 
 - `--help` output and error messages differ, because each language uses its own standard
-  argument parser.
+  argument parser and its own WKT and JSON readers. Both reject the same input with exit code 1.
+- `EMPTY` in place of a ring or a member, as in `MULTIPOLYGON (EMPTY, ((0 0, 4 0, 4 4, 0 0)))`,
+  is a parse error in TypeScript, whose WKT reader does not accept it there, and is read as an
+  empty part in Rust.
 - Z coordinates: `{"type":"Point","coordinates":[1,2,3]}` gives `[1,2,3]` / `POINT Z (1 2 3)` in
   TypeScript and `[1,2]` / `POINT (1 2)` in Rust, because `geo_types::Coord` is
   two-dimensional.

@@ -31,14 +31,14 @@ export interface Input {
 /** Structurally invalid input: bad JSON, or a `type` this CLI cannot compute on. */
 export class InputError extends Error {}
 
-const GEOMETRY_TYPES = new Set([
-  "Point",
-  "MultiPoint",
-  "LineString",
-  "MultiLineString",
-  "Polygon",
-  "MultiPolygon",
-  "GeometryCollection",
+/** How deeply each type nests its positions in `coordinates`. */
+const POSITION_DEPTH = new Map([
+  ["Point", 0],
+  ["MultiPoint", 1],
+  ["LineString", 1],
+  ["MultiLineString", 2],
+  ["Polygon", 2],
+  ["MultiPolygon", 3],
 ]);
 
 /**
@@ -71,7 +71,10 @@ function parseInput(text: string): Input {
   // Whitespace is folded because betterknown rejects a raw newline inside a
   // coordinate list, and a WKT file may wrap its coordinates across lines.
   const geometry = wktToGeoJSON(trimmed.replace(/\s+/g, " "));
-  return { kind: "geometry", records: [{ geometry, meta: null }] };
+  return {
+    kind: "geometry",
+    records: [{ geometry: geometry === null ? null : checkGeometry(geometry, isWktOrdinate), meta: null }],
+  };
 }
 
 function parseGeoJson(text: string): Input {
@@ -92,10 +95,78 @@ function parseGeoJson(text: string): Input {
   if (type === "Feature") {
     return { kind: "feature", records: [featureRecord(parsed)] };
   }
-  if (typeof type === "string" && GEOMETRY_TYPES.has(type)) {
-    return { kind: "geometry", records: [{ geometry: parsed as Geometry, meta: null }] };
+  return { kind: "geometry", records: [{ geometry: checkGeometry(parsed, Number.isFinite), meta: null }] };
+}
+
+/**
+ * Rejects what the Rust CLI's readers reject, and reshapes polygons the way
+ * geo-types' `Polygon::new` does: an open ring is closed, and a polygon whose
+ * shell is empty is empty. Empty holes and empty members, which geo-types keeps
+ * and the computation skips, are dropped here, because the TypeScript library
+ * throws on them.
+ */
+function checkGeometry(value: unknown, isOrdinate: (n: number) => boolean): Geometry {
+  const type = typeMember(value);
+  if (type === "GeometryCollection") {
+    const geometries = (value as { geometries?: unknown }).geometries;
+    if (!Array.isArray(geometries)) {
+      throw new InputError("GeometryCollection has no geometries array");
+    }
+    return { type, geometries: geometries.map((geometry) => checkGeometry(geometry, isOrdinate)) };
   }
-  throw new InputError(`Unsupported GeoJSON type '${String(type)}'`);
+  const depth = typeof type === "string" ? POSITION_DEPTH.get(type) : undefined;
+  if (depth === undefined) {
+    throw new InputError(`Unsupported GeoJSON type '${String(type)}'`);
+  }
+  const coordinates = checkCoordinates((value as { coordinates?: unknown }).coordinates, depth, isOrdinate);
+  if (type === "Polygon") {
+    return { type, coordinates: closePolygon(coordinates as Coordinate[][]) };
+  }
+  if (type === "MultiPolygon") {
+    const polygons = (coordinates as Coordinate[][][]).map(closePolygon);
+    return { type, coordinates: polygons.filter((polygon) => polygon.length > 0) };
+  }
+  return { type, coordinates } as Geometry;
+}
+
+function checkCoordinates(value: unknown, depth: number, isOrdinate: (n: number) => boolean): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new InputError(`Expected an array of coordinates, but got ${JSON.stringify(value) ?? "nothing"}`);
+  }
+  if (depth > 0) {
+    return value.map((item) => checkCoordinates(item, depth - 1, isOrdinate));
+  }
+  if (value.length < 2) {
+    throw new InputError(`A position must contain two or more elements, but got \`${value.length}\``);
+  }
+  for (const element of value) {
+    if (typeof element !== "number" || !isOrdinate(element)) {
+      throw new InputError(`Expected a number in a position, but got ${String(element)}`);
+    }
+  }
+  return value;
+}
+
+/**
+ * betterknown reads a word such as `a` or `Infinity` as NaN, which Rust's wkt
+ * rejects; both read a literal too large for a double as infinity. serde_json
+ * rejects that literal in JSON, hence `Number.isFinite` there.
+ */
+function isWktOrdinate(n: number): boolean {
+  return !Number.isNaN(n);
+}
+
+function closePolygon(rings: Coordinate[][]): Coordinate[][] {
+  if (rings.length === 0 || rings[0].length === 0) {
+    return [];
+  }
+  return rings.filter((ring) => ring.length > 0).map(closeRing);
+}
+
+function closeRing(ring: Coordinate[]): Coordinate[] {
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  return first[0] === last[0] && first[1] === last[1] ? ring : [...ring, first];
 }
 
 function typeMember(value: unknown): unknown {
@@ -114,7 +185,7 @@ function featureRecord(feature: unknown): InputRecord {
   let geometry: Geometry | null = null;
   for (const [key, value] of Object.entries(feature as Record<string, unknown>)) {
     if (key === "geometry") {
-      geometry = value as Geometry | null;
+      geometry = value === null ? null : checkGeometry(value, Number.isFinite);
     } else if (key !== "type" && key !== "bbox") {
       meta[key] = value;
     }

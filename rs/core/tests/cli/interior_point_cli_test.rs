@@ -766,6 +766,79 @@ mod run_tests {
         }
     }
 
+    // The same inputs, with the same exit codes and stdout, are in the
+    // TypeScript CLI's tests. Only the error messages differ: each CLI's parsers
+    // word their own.
+    #[test]
+    fn rejects_invalid_input_as_the_typescript_cli_does() {
+        for input in [
+            "POINT (a b)",
+            "POINT (Infinity 1)",
+            "LINESTRING (0 0, NaN 1, 2 2)",
+            r#"{"type":"Point","coordinates":["a",1]}"#,
+            r#"{"type":"Point","coordinates":[1,2,null]}"#,
+            r#"{"type":"Point","coordinates":[1e400,2]}"#,
+            r#"{"type":"Point","coordinates":[1]}"#,
+            r#"{"type":"Point","coordinates":[]}"#,
+            r#"{"type":"Point"}"#,
+            r#"{"type":"LineString","coordinates":[[0,0],[1]]}"#,
+            r#"{"type":"LineString","coordinates":[[0,0,5],[2,2,"x"]]}"#,
+            r#"{"type":"LineString","coordinates":5}"#,
+            r#"{"type":"MultiPoint","coordinates":[[1]]}"#,
+            r#"{"type":"MultiPoint","coordinates":[[]]}"#,
+            r#"{"type":"GeometryCollection"}"#,
+            r#"{"type":"GeometryCollection","geometries":[{"type":"Bogus"}]}"#,
+            r#"{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[1]}}"#,
+        ] {
+            let (code, out, err) = drive(&["-i", input], "");
+            assert_eq!(code, 1, "{input}");
+            assert!(out.is_empty(), "{input}");
+            assert!(!err.is_empty(), "{input}");
+        }
+    }
+
+    // geo-types closes an open ring, and a polygon whose shell is empty is empty.
+    #[test]
+    fn computes_open_rings_and_empty_shells_as_the_typescript_cli_does() {
+        for (input, coordinates) in [
+            ("POLYGON ((0 0, 10 0, 10 10, 0 10))", "[5,5]"),
+            ("POLYGON ((0 0, 1 1))", "[0,0]"),
+            (
+                r#"{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10]]]}"#,
+                "[5,5]",
+            ),
+            (
+                r#"{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4]],[[1,1],[1,2],[2,2]]]}"#,
+                "[2,3]",
+            ),
+            (
+                r#"{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4],[0,0]],[]]}"#,
+                "[2,2]",
+            ),
+            (
+                r#"{"type":"MultiPolygon","coordinates":[[[]],[[[0,0],[4,0],[4,4],[0,4],[0,0]]]]}"#,
+                "[2,2]",
+            ),
+            // Both WKT readers take a literal too large for a double as infinity.
+            ("POINT (1e400 2)", "null"),
+            (r#"{"type":"Polygon","coordinates":[[]]}"#, "null"),
+            (
+                r#"{"type":"Polygon","coordinates":[[],[[0,0],[4,0],[4,4],[0,4],[0,0]]]}"#,
+                "null",
+            ),
+        ] {
+            let (code, out, err) = drive(&["-i", input], "");
+            let expected = if coordinates == "null" {
+                "null".to_string()
+            } else {
+                format!(r#"{{"type":"Point","coordinates":{coordinates}}}"#)
+            };
+            assert_eq!(code, 0, "{input}");
+            assert_eq!(out, format!("{expected}\n"), "{input}");
+            assert!(err.is_empty(), "{input}");
+        }
+    }
+
     #[test]
     fn missing_file_exit_one_stdout_empty_stderr_non_empty() {
         let (code, out, err) = drive(&["-i", "/nope/missing.geojson"], "");
