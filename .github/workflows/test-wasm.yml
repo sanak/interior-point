@@ -110,6 +110,8 @@ jobs:
           EOF
           node smoke.cjs
       - uses: pnpm/action-setup@v6
+        with:
+          version: 12
       - uses: actions/setup-node@v7
         with:
           node-version: 24

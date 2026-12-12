@@ -21,6 +21,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
+        with:
+          version: 12
       # No `cache:` here on purpose. A release resolves from the committed lockfile
       # alone, with nothing carried in from an earlier run.
       - uses: actions/setup-node@v7
