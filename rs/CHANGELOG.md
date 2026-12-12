@@ -6,16 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-12
+
 ### Changed
 
-- The `cli` feature uses `geojson` 1.0. A GeoJSON coordinate that is not a
-  number is now reported in `geojson`'s new words, for example
-  `Error while deserializing GeoJSON: invalid type: string "a", expected a coordinate element (number or array) at line 1 column 34`;
-  the exit code is still 1. A position with fewer than two elements is reported
-  as before.
+- The CLI words its errors for malformed input differently, because the `cli`
+  feature now uses `wkt` 0.15 and `geojson` 1.0. The exit code is still 1, and
+  output for valid input is unchanged. For example, `POINT (1)` used to report
+  `Missing closing parenthesis for type` and now reports
+  `Expected a number for the Y coordinate`, and `{"type":"Point"}` now reports
+  ``Error while deserializing GeoJSON: Encountered geometry type: `Point` with no `coordinates` key``.
 
 ### Fixed
 
+- `verify_interior_point` returns `Verification::Unverifiable` for a point whose
+  x or y is not finite. It used to locate such a point and could answer
+  `OnGeometry` for an infinite one.
 - `interior_point` and `centroid_first_interior_point` return `None` for a
   LineString or MultiLineString with a NaN ordinate instead of panicking. JTS
   throws a `NullPointerException` there.

@@ -6,6 +6,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-12
+
 ### Changed
 
 - The `interior-point` CLI rejects a position with fewer than two elements, or
@@ -15,15 +17,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- The `interior-point` CLI closes a polygon ring that does not end where it
-  starts, and gives `null` for a polygon whose shell is empty, as the Rust CLI
-  does. It used to exit 1 with an assertion failure or a `TypeError`.
+- `verifyInteriorPoint` returns `Verification.Unverifiable` for a point whose x
+  or y is not finite. It used to locate such a point and could answer
+  `OnGeometry` for an infinite one.
 - `interiorPoint` and `centroidFirstInteriorPoint` return `null` for a LineString or
   MultiLineString with a NaN ordinate instead of throwing a `TypeError`. JTS throws
   a `NullPointerException` there.
 - A Polygon with a NaN x ordinate gets JTS's interior point. The scan-line
   crossings were sorted with `a - b`, which cannot order NaN, so about one such
   polygon in five got a different point.
+- The `interior-point` CLI closes a polygon ring that does not end where it
+  starts, and gives `null` for a polygon whose shell is empty, as the Rust CLI
+  does. It used to exit 1 with an assertion failure or a `TypeError`.
 
 ## [1.0.0] - 2026-08-16
 
