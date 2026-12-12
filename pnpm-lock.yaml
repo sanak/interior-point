@@ -280,8 +280,8 @@ importers:
         specifier: ^24
         version: 24.19.5
       '@wcohen/wasmts':
-        specifier: 0.1.0-alpha6
-        version: 0.1.0-alpha6
+        specifier: 0.1.0-alpha7
+        version: 0.1.0-alpha7
       happy-dom:
         specifier: ^21.0.4
         version: 21.0.4
@@ -1098,8 +1098,8 @@ packages:
     peerDependencies:
       vue: ^3.5.0
 
-  '@wcohen/wasmts@0.1.0-alpha6':
-    resolution: {integrity: sha512-Rd7L87fDwSbGeoYpKMp7Nu9F10mQLH3k5CEGFUODVo6b4s5N4QOnWAlNm9CSqARGNRrbD+A34iBUv7bsNK++jg==}
+  '@wcohen/wasmts@0.1.0-alpha7':
+    resolution: {integrity: sha512-SHOl/Z2gCPBfuaW/EyIc7pcK/xCdYmgS9UqSTaS8lCvQM+MbEvPh7055RmO7XJisfYYz+RtXbFXxHckeVWoKVQ==}
 
   '@xmldom/xmldom@0.9.12':
     resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
@@ -2954,7 +2954,7 @@ snapshots:
     dependencies:
       vue: 3.5.47(typescript@5.9.3)
 
-  '@wcohen/wasmts@0.1.0-alpha6': {}
+  '@wcohen/wasmts@0.1.0-alpha7': {}
 
   '@xmldom/xmldom@0.9.12': {}
 
