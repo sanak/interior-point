@@ -52,7 +52,7 @@
     "betterknown": "^1.2.0"
   },
   "devDependencies": {
-    "@types/node": "^22",
+    "@types/node": "^24",
     "fast-xml-parser": "^5.12.1",
     "tinybench": "^6.2.5",
     "tsx": "^4.23.15",
