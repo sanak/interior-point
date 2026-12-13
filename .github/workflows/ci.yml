@@ -17,13 +17,16 @@ jobs:
   test-rs:
     uses: ./.github/workflows/test-rs.yml
 
+  test-go:
+    uses: ./.github/workflows/test-go.yml
+
   test-wasm:
     uses: ./.github/workflows/test-wasm.yml
 
   docs:
     name: Build Docs
     runs-on: ubuntu-latest
-    needs: [test-js, test-rs, test-wasm]
+    needs: [test-js, test-rs, test-go, test-wasm]
     if: github.ref == 'refs/heads/main'
     permissions:
       contents: read

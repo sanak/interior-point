@@ -93,6 +93,19 @@ describe("scanPortAnchors", () => {
     assert.equal(anchors[0].target, "Centroid#getCentroid(Geometry)");
   });
 
+  it("scans Go sources", () => {
+    const root = fixtureRoot({
+      "go/internal/algorithm/x.go": ["package algorithm", "", "// @jts InteriorPoint#getInteriorPoint(Geometry)"].join(
+        "\n",
+      ),
+    });
+    const anchors = scanPortAnchors(root);
+    assert.deepEqual(
+      anchors.map((a) => [a.kind, a.path, a.line, a.target]),
+      [["jts", "go/internal/algorithm/x.go", 3, "InteriorPoint#getInteriorPoint(Geometry)"]],
+    );
+  });
+
   it("skips directories that do not exist", () => {
     assert.deepEqual(scanPortAnchors(fixtureRoot({})), []);
   });
@@ -376,6 +389,28 @@ describe("runAnchors", () => {
     assert.equal(counts.unported, 0);
     assert.equal(violations.length, 0);
     assert.ok(counts.anchors > 0);
+  });
+
+  it("reports a member anchored in js/src but not in rs/core/src as unported for that port", () => {
+    const root = fixtureRoot({
+      "upstream/jts/pin.json": JSON.stringify({
+        files: [{ localPath: "upstream/jts/main/algorithm/Foo.java" }],
+        anchorIgnore: [],
+      }),
+      "upstream/jts/main/algorithm/Foo.java": [
+        "public class Foo {",
+        "  public static int bar(int x) {",
+        "    return x;",
+        "  }",
+        "}",
+      ].join("\n"),
+      "js/src/Foo.ts": "/** @jts Foo#bar(int) */\nexport function bar() {}\n",
+    });
+    const { violations } = runAnchors(root);
+    const unported = violations.filter((v) => v.kind === "unported");
+    assert.equal(unported.length, 1);
+    assert.match(unported[0].message, /^\[rs\] /);
+    assert.ok(unported[0].message.includes("Foo#bar(int)"));
   });
 
   it("keeps a partially ported file's out-of-scope members out of the report", () => {

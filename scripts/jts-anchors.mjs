@@ -4,8 +4,13 @@ import { basename, join, relative, sep } from "node:path";
 import { REPO_ROOT, javaFiles, readPin } from "./jts-pin.mjs";
 import { scanJavaDir } from "./jts-java-scan.mjs";
 
-export const PORT_DIRS = ["js/src", "js/test", "rs/core/src", "rs/core/tests", "rs/core/benches"];
-const SOURCE_EXTENSIONS = [".ts", ".rs"];
+export const PORT_DIRS = ["js/src", "js/test", "rs/core/src", "rs/core/tests", "rs/core/benches", "go"];
+/** Each port's source directories; every port must cover every in-scope JTS member on its own. */
+export const PORTS = {
+  js: ["js/src", "js/test"],
+  rs: ["rs/core/src", "rs/core/tests", "rs/core/benches"],
+};
+const SOURCE_EXTENSIONS = [".ts", ".rs", ".go"];
 const ANCHOR_RE = /@jts(-deviate|-omit|-adapter)?(?:\s+(.*?))?\s*(?:\*\/)?\s*$/;
 const RESOLVING_KINDS = new Set(["jts", "jts-omit"]);
 
@@ -159,7 +164,12 @@ export function runAnchors(root = REPO_ROOT) {
   const members = scanJavaDir(root);
   const anchors = scanPortAnchors(root);
   const strict = checkAnchorsToJava(anchors, root);
-  const heuristic = checkJavaToAnchors(members, anchors, pin.anchorIgnore, portedMembers);
+  const heuristic = Object.entries(PORTS).flatMap(([port, dirs]) =>
+    checkJavaToAnchors(members, scanPortAnchors(root, dirs), pin.anchorIgnore, portedMembers).map((v) => ({
+      ...v,
+      message: `[${port}] ${v.message}`,
+    })),
+  );
   // Counting only in-scope members keeps the reported total meaningful: a partial
   // port's 63 out-of-scope members are not a coverage denominator.
   const inScope = members.filter((m) => {
