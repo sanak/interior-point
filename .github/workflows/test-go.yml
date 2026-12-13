@@ -21,3 +21,9 @@ jobs:
       - run: test -z "$(gofmt -l .)"
       - run: go vet ./...
       - run: go test ./...
+      - run: go build -o interior-point ./cmd/interior-point
+      - name: Smoke-test the CLI binary
+        run: |
+          test "$(./interior-point -i 'POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))')" = '{"type":"Point","coordinates":[5,5]}'
+          test "$(echo '{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}' | ./interior-point -f wkt)" = 'POINT (5 5)'
+          ! ./interior-point -i 'NOTAGEOM' 2>/dev/null

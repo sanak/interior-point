@@ -49,3 +49,4 @@ tmp/
 # Benchmark example: vendored third-party bundles and CityGML intermediates
 examples/benchmark/public/vendor/
 examples/data/citygml/
+go/interior-point
