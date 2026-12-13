@@ -12,6 +12,7 @@ import (
 
 	"github.com/paulmach/orb"
 
+	"github.com/sanak/interior-point/go/internal/adapter"
 	"github.com/sanak/interior-point/go/internal/wkt"
 )
 
@@ -23,13 +24,13 @@ type XMLTestCase struct {
 	Expected *orb.Point
 }
 
-// ReadWKT parses a WKT string, panicking on error.
+// ReadWKT parses a WKT string, panicking on error, and closes open polygon rings.
 func ReadWKT(text string) orb.Geometry {
 	geom, err := wkt.Read(text)
 	if err != nil {
 		panic(fmt.Sprintf("invalid WKT %q: %v", text, err))
 	}
-	return geom
+	return adapter.Normalize(geom)
 }
 
 // normalizeWKT normalizes whitespace in WKT: collapse newlines, tabs, and multiple spaces into
