@@ -1,4 +1,4 @@
-// Input for the interior-point CLI: WKT and GeoJSON text, from an argument, a file or stdin.
+// Input and output for the interior-point CLI: WKT and GeoJSON text in from an argument, a file or stdin, and results out.
 //
 // @jts-adapter JTSOpCmd — jtsop (org.locationtech.jtstest.cmd.JTSOpCmd) is the prior art for this CLI's surface; the code is original, nothing is ported.
 package cli

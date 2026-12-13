@@ -344,7 +344,7 @@ func (p *parser) number() (float64, error) {
 	// A number ends at a separator, so "1-2" and "1.5.5" are not two numbers.
 	if i < len(s) {
 		switch s[i] {
-		case ' ', '\t', '\n', '\r', '\f', '\v', ',', ')':
+		case ' ', '\t', '\n', '\r', ',', ')':
 		default:
 			return 0, p.errf("expected a separator after %q", s[start:i])
 		}
