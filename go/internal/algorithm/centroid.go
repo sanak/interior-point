@@ -91,11 +91,6 @@ func (c *Centroid) addGeometry(geom orb.Geometry) {
 		for _, g := range geom {
 			c.addGeometry(g)
 		}
-	// orb.Ring and orb.Bound are polygons here.
-	case orb.Ring:
-		c.addPolygon(orb.Polygon{geom})
-	case orb.Bound:
-		c.addPolygon(geom.ToPolygon())
 	}
 }
 
@@ -251,6 +246,6 @@ func (c *Centroid) addPoint(pt orb.Point) {
 // @return the centroid point, or nil if the geometry is empty
 // @jts Centroid#getCentroid(Geometry)
 func GetCentroid(geom orb.Geometry) (orb.Point, bool) {
-	cent := newCentroid(adapter.Normalize(geom))
+	cent := newCentroid(geom)
 	return cent.getCentroid()
 }

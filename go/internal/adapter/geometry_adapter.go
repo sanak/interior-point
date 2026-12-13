@@ -12,6 +12,8 @@ import (
 )
 
 // Envelope is JTS's Envelope: an orb.Bound that can also be null (empty).
+//
+// @jts-adapter Envelope — orb.Bound cannot be null, so the type wraps it with an IsNull flag.
 type Envelope struct {
 	Bound  orb.Bound
 	IsNull bool
@@ -210,8 +212,6 @@ func EnvelopeInternalGeometry(g orb.Geometry) Envelope {
 			acc = union(acc, EnvelopeInternal(ls))
 		}
 		return acc
-	case orb.Ring:
-		return EnvelopeInternalGeometry(orb.Polygon{g})
 	case orb.Polygon:
 		if len(g) == 0 {
 			return NullEnvelope
@@ -223,8 +223,6 @@ func EnvelopeInternalGeometry(g orb.Geometry) Envelope {
 			acc = union(acc, EnvelopeInternalGeometry(p))
 		}
 		return acc
-	case orb.Bound:
-		return Envelope{Bound: g}
 	case orb.Collection:
 		acc := NullEnvelope
 		for _, m := range g {
@@ -268,8 +266,6 @@ func IsGeometryEmpty(g orb.Geometry) bool {
 			}
 		}
 		return true
-	case orb.Ring:
-		return len(g) == 0
 	case orb.Polygon:
 		return len(g) == 0 || len(g[0]) == 0
 	case orb.MultiPolygon:
@@ -279,8 +275,6 @@ func IsGeometryEmpty(g orb.Geometry) bool {
 			}
 		}
 		return true
-	case orb.Bound:
-		return false
 	case orb.Collection:
 		for _, m := range g {
 			if !IsGeometryEmpty(m) {
@@ -304,7 +298,7 @@ func Dimension(g orb.Geometry) int {
 		return 0
 	case orb.LineString, orb.MultiLineString:
 		return 1
-	case orb.Ring, orb.Polygon, orb.MultiPolygon, orb.Bound:
+	case orb.Polygon, orb.MultiPolygon:
 		return 2
 	case orb.Collection:
 		dim := -1
@@ -353,8 +347,6 @@ func collectCoordinatesAtDimension(g orb.Geometry, dim int, out []orb.Point) []o
 		for _, ls := range g {
 			out = append(out, ls...)
 		}
-	case orb.Ring:
-		out = append(out, g...)
 	case orb.Polygon:
 		for _, r := range g {
 			out = append(out, r...)
@@ -365,8 +357,6 @@ func collectCoordinatesAtDimension(g orb.Geometry, dim int, out []orb.Point) []o
 				out = append(out, r...)
 			}
 		}
-	case orb.Bound:
-		out = collectCoordinatesAtDimension(g.ToPolygon(), dim, out)
 	}
 	return out
 }

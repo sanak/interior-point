@@ -62,18 +62,10 @@ func Locate(p orb.Point, geometry orb.Geometry) int {
 // @jts-deviate MultiPolygon — JTS reaches it through
 //
 //	`MultiPolygon extends GeometryCollection`, which orb's MultiPolygon is not.
-//
-// @jts-deviate Ring, Bound — orb.Ring and orb.Bound are areal shapes of their own;
-//
-//	they take the polygon path, as orb.Polygon{ring} and bound.ToPolygon() would.
 func locateInGeometry(p orb.Point, geometry orb.Geometry) int {
 	switch g := geometry.(type) {
 	case orb.Polygon:
 		return LocatePointInPolygon(p, g)
-	case orb.Ring:
-		return LocatePointInPolygon(p, orb.Polygon{g})
-	case orb.Bound:
-		return LocatePointInPolygon(p, g.ToPolygon())
 	case orb.MultiPolygon:
 		for _, poly := range g {
 			loc := LocatePointInPolygon(p, poly)

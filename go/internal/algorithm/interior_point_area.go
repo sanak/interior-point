@@ -90,11 +90,6 @@ func (a *InteriorPointArea) process(geom orb.Geometry) {
 	switch geom := geom.(type) {
 	case orb.Polygon:
 		a.processPolygon(geom)
-	// orb.Ring and orb.Bound are polygons here.
-	case orb.Ring:
-		a.processPolygon(orb.Polygon{geom})
-	case orb.Bound:
-		a.processPolygon(geom.ToPolygon())
 	// orb's MultiPolygon is not a GeometryCollection, so it is expanded here.
 	case orb.MultiPolygon:
 		for _, p := range geom {
