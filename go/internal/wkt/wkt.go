@@ -15,7 +15,12 @@ type parser struct {
 	s   string
 	pos int
 	dim int // numbers per position
+
+	depth int // GEOMETRYCOLLECTION levels being read
 }
+
+// maxNesting is the deepest GEOMETRYCOLLECTION nesting Read accepts.
+const maxNesting = 128
 
 // Read parses one WKT geometry. Text after the geometry is ignored. POINT EMPTY
 // reads as an empty MultiPoint, because orb cannot hold an empty Point.
@@ -31,7 +36,7 @@ func (p *parser) errf(format string, args ...any) error {
 func (p *parser) skipSpace() {
 	for p.pos < len(p.s) {
 		switch p.s[p.pos] {
-		case ' ', '\t', '\n', '\r', '\f', '\v':
+		case ' ', '\t', '\n', '\r':
 			p.pos++
 		default:
 			return
@@ -210,6 +215,11 @@ func (p *parser) geometry() (orb.Geometry, error) {
 		})
 		return mpoly, err
 	default: // GEOMETRYCOLLECTION
+		p.depth++
+		defer func() { p.depth-- }()
+		if p.depth > maxNesting {
+			return nil, p.errf("GEOMETRYCOLLECTION nested deeper than %d", maxNesting)
+		}
 		empty, err := p.emptyOrOpen()
 		if err != nil {
 			return nil, err

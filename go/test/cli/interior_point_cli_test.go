@@ -5,9 +5,13 @@ package clitest
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/paulmach/orb"
 
 	"github.com/sanak/interior-point/go/internal/cli"
 )
@@ -246,5 +250,213 @@ Options:
 `
 	if got := cli.HelpText(); got != want {
 		t.Errorf("got %q", got)
+	}
+}
+
+// io_input_tests
+
+func noStdin(t *testing.T) func() (string, error) {
+	return func() (string, error) {
+		t.Fatal("stdin must not be read when --input is given")
+		return "", nil
+	}
+}
+
+func readArg(t *testing.T, arg string) cli.Input {
+	t.Helper()
+	input, err := cli.ReadInput(&arg, noStdin(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return input
+}
+
+func metaKeys(meta []cli.Member) []string {
+	keys := []string{}
+	for _, m := range meta {
+		keys = append(keys, m.Key)
+	}
+	return keys
+}
+
+func metaGet(meta []cli.Member, key string) *cli.Value {
+	for _, m := range meta {
+		if m.Key == key {
+			return m.Value
+		}
+	}
+	return nil
+}
+
+func TestParsesAWktLiteralToKindGeometryWithOneRecord(t *testing.T) {
+	input := readArg(t, "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))")
+	if input.Kind != cli.KindGeometry || len(input.Records) != 1 {
+		t.Fatalf("got %+v", input)
+	}
+	if input.Records[0].Geometry == nil || input.Records[0].Meta != nil {
+		t.Errorf("got %+v", input.Records[0])
+	}
+}
+
+func TestParsesAGeoJSONGeometryLiteralToKindGeometry(t *testing.T) {
+	input := readArg(t, `{"type":"Point","coordinates":[1,2]}`)
+	if input.Kind != cli.KindGeometry || len(input.Records) != 1 || input.Records[0].Meta != nil {
+		t.Errorf("got %+v", input)
+	}
+	if got := input.Records[0].Geometry; !reflect.DeepEqual(got, orb.Point{1, 2}) {
+		t.Errorf("got %#v", got)
+	}
+}
+
+func TestParsesAFeatureKeepingPropertiesAndIdDroppingBbox(t *testing.T) {
+	input := readArg(t, `{"type":"Feature","bbox":[0,0,10,10],"id":"a","properties":{"name":"x"},
+		"geometry":{"type":"Point","coordinates":[1,2]}}`)
+	if input.Kind != cli.KindFeature {
+		t.Fatalf("kind %v", input.Kind)
+	}
+	meta := input.Records[0].Meta
+	if !reflect.DeepEqual(metaKeys(meta), []string{"id", "properties"}) {
+		t.Errorf("keys %v", metaKeys(meta))
+	}
+	if metaGet(meta, "id").String != "a" || metaGet(meta, "properties").Get("name").String != "x" {
+		t.Errorf("meta %+v", meta)
+	}
+}
+
+func TestParsesAFeatureCollectionInOrderKeepingANullGeometry(t *testing.T) {
+	input := readArg(t, `{"type":"FeatureCollection","features":[
+		{"type":"Feature","id":1,"properties":{"n":1},"geometry":{"type":"Point","coordinates":[1,2]}},
+		{"type":"Feature","properties":null,"geometry":null}]}`)
+	if input.Kind != cli.KindFeatureCollection || len(input.Records) != 2 {
+		t.Fatalf("got %+v", input)
+	}
+	if input.Records[0].Geometry == nil || input.Records[1].Geometry != nil {
+		t.Errorf("geometries %+v", input.Records)
+	}
+	if metaGet(input.Records[0].Meta, "id").Number != 1 {
+		t.Error("id")
+	}
+	if metaGet(input.Records[1].Meta, "properties").Kind != cli.Null {
+		t.Error("properties should stay null")
+	}
+}
+
+func TestReadsStdinWhenInputIsAbsent(t *testing.T) {
+	input, err := cli.ReadInput(nil, func() (string, error) { return "POINT (1 2)", nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if input.Kind != cli.KindGeometry || len(input.Records) != 1 {
+		t.Errorf("got %+v", input)
+	}
+}
+
+func TestReadsAnExistingFileAndClassifiesItsContentsByTheSameRule(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "input.geojson")
+	text := `{"type":"Feature","properties":{},"geometry":{"type":"Point","coordinates":[1,2]}}`
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := readArg(t, path).Kind; got != cli.KindFeature {
+		t.Errorf("kind %v", got)
+	}
+}
+
+func TestAcceptsNewlinesInsideAWktCoordinateList(t *testing.T) {
+	input := readArg(t, "POLYGON ((0 0,\n 10 0,\n 10 10, 0 10, 0 0))")
+	if input.Kind != cli.KindGeometry || input.Records[0].Geometry == nil {
+		t.Errorf("got %+v", input)
+	}
+}
+
+func TestErrorsOnUnparseableInput(t *testing.T) {
+	for _, arg := range []string{"NOTAGEOM (1 2)", "{not json", `{"type":"Bogus"}`} {
+		a := arg
+		if _, err := cli.ReadInput(&a, noStdin(t)); err == nil {
+			t.Errorf("%q: want an error", arg)
+		}
+	}
+}
+
+func TestTreatsAPathThatDoesNotExistAsAWktLiteral(t *testing.T) {
+	arg := "/nope/missing.geojson"
+	_, err := cli.ReadInput(&arg, noStdin(t))
+	if err == nil || err.Error() == "" {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestReadInputRejectsInvalidInput(t *testing.T) {
+	for _, arg := range []string{
+		"POINT (a b)",
+		"POINT (Infinity 1)",
+		"LINESTRING (0 0, NaN 1, 2 2)",
+		`{"type":"Point","coordinates":["a",1]}`,
+		`{"type":"Point","coordinates":[1,2,null]}`,
+		`{"type":"Point","coordinates":[1e400,2]}`,
+		`{"type":"Point","coordinates":[1]}`,
+		`{"type":"Point","coordinates":[]}`,
+		`{"type":"Point"}`,
+		`{"type":"LineString","coordinates":[[0,0],[1]]}`,
+		`{"type":"LineString","coordinates":[[0,0,5],[2,2,"x"]]}`,
+		`{"type":"LineString","coordinates":5}`,
+		`{"type":"MultiPoint","coordinates":[[1]]}`,
+		`{"type":"MultiPoint","coordinates":[[]]}`,
+		`{"type":"GeometryCollection"}`,
+		`{"type":"GeometryCollection","geometries":[{"type":"Bogus"}]}`,
+		`{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[1]}}`,
+	} {
+		a := arg
+		if _, err := cli.ReadInput(&a, noStdin(t)); err == nil {
+			t.Errorf("%q: want an error", arg)
+		}
+	}
+}
+
+func TestReadInputNamesTheShortPositionLength(t *testing.T) {
+	for _, c := range []struct {
+		input  string
+		length string
+	}{
+		{`{"type":"Point","coordinates":[1]}`, "1"},
+		{`{"type":"Point","coordinates":[]}`, "0"},
+		{`{"type":"MultiPoint","coordinates":[[1]]}`, "1"},
+		{`{"type":"LineString","coordinates":[[0,0],[1]]}`, "1"},
+		{`{"type":"MultiLineString","coordinates":[[[0,0],[]]]}`, "0"},
+		{`{"type":"Polygon","coordinates":[[[0,0],[1],[1,1],[0,0]]]}`, "1"},
+		{`{"type":"MultiPolygon","coordinates":[[[[0,0],[1],[1,1],[0,0]]]]}`, "1"},
+		{`{"type":"GeometryCollection","geometries":[{"type":"MultiPoint","coordinates":[[1]]}]}`, "1"},
+		{`{"type":"Feature","properties":null,"geometry":{"type":"LineString","coordinates":[[0,0],[1]]}}`, "1"},
+	} {
+		in := c.input
+		_, err := cli.ReadInput(&in, noStdin(t))
+		want := "A position must contain two or more elements, but got `" + c.length + "`"
+		if err == nil || err.Error() != want {
+			t.Errorf("%s: got %v, want %s", c.input, err, want)
+		}
+	}
+}
+
+func TestReadInputRejectsInvalidUTF8(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bad.wkt")
+	if err := os.WriteFile(path, []byte("POINT (1 2)\xff"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cli.ReadInput(&path, noStdin(t)); err == nil {
+		t.Error("file: want an error")
+	}
+	if _, err := cli.ReadInput(nil, func() (string, error) { return "POINT (1 2)\xff", nil }); err == nil {
+		t.Error("stdin: want an error")
+	}
+}
+
+func TestReadInputKeepsTheLastDuplicateGeometry(t *testing.T) {
+	input := readArg(t, `{"type":"Feature","geometry":null,"type":"Feature","geometry":{"type":"Point","coordinates":[1,2]}}`)
+	rec := input.Records[0]
+	if rec.Geometry == nil {
+		t.Error("geometry should be the last duplicate")
+	}
+	if rec.Meta == nil || metaGet(rec.Meta, "geometry") != nil {
+		t.Errorf("meta %+v", rec.Meta)
 	}
 }

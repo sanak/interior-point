@@ -3,6 +3,7 @@ package wkt
 import (
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/paulmach/orb"
@@ -89,5 +90,28 @@ func TestReadOverflowIsInfinity(t *testing.T) {
 	p, ok := got.(orb.Point)
 	if !ok || !math.IsInf(p[0], 1) || p[1] != 0 {
 		t.Errorf("got %#v, want {+Inf, 0}", got)
+	}
+}
+
+func TestReadSeparatorsAreSpaceTabNewlineAndReturn(t *testing.T) {
+	for _, in := range []string{"POINT\v(1 2)", "POINT (1\f2)"} {
+		if _, err := Read(in); err == nil {
+			t.Errorf("%q: want an error", in)
+		}
+	}
+	if _, err := Read("POINT\t(1\r\n2)"); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestReadLimitsGeometryCollectionNesting(t *testing.T) {
+	nested := func(n int) string {
+		return strings.Repeat("GEOMETRYCOLLECTION (", n) + "POINT (1 2)" + strings.Repeat(")", n)
+	}
+	if _, err := Read(nested(128)); err != nil {
+		t.Errorf("128 levels: %v", err)
+	}
+	if _, err := Read(nested(129)); err == nil {
+		t.Error("129 levels: want an error")
 	}
 }
