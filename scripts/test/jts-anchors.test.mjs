@@ -191,8 +191,8 @@ describe("scanPortAnchors", () => {
     // The Rust half adds the second: `centroid_first_interior_point.rs`'s module
     // tag, which is where Rust puts what TypeScript put on the function.
     // The Go port adds twenty-one, one of them the benchmark's InteriorPointAreaPerfTest stand-in (72 in all).
-    // The Go CLI adds seven: the JTSOpCmd prior-art note on each of its files (79 in all).
-    assert.equal(kinds["jts-adapter"], 79);
+    // The Go CLI adds eight: the JTSOpCmd prior-art note on each of its files (80 in all).
+    assert.equal(kinds["jts-adapter"], 80);
   });
 });
 
