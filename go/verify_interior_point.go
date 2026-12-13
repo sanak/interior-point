@@ -53,6 +53,17 @@ func (v Verification) String() string {
 
 // VerifyInteriorPoint reports where point sits relative to geometry.
 //
+// Pass nil as point when the producer found none: InteriorPoint returns the zero point when its
+// second result is false, and passing &p anyway would verify (0, 0), which can lie on the
+// geometry by accident. Write
+//
+//	p, ok := InteriorPoint(g)
+//	var pp *orb.Point
+//	if ok {
+//		pp = &p
+//	}
+//	v := VerifyInteriorPoint(pp, g)
+//
 // A nil point or geometry, or a point whose x or y is not finite, is Unverifiable. So is a
 // geometry whose every element is empty. Areal geometries are checked with a point-in-polygon
 // locator, a code path independent of the scanline; dimensions 0 and 1 have no interior, so the
