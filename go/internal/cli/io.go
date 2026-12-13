@@ -6,7 +6,10 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"io"
+	"math"
 	"os"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -333,4 +336,103 @@ func position(v *Value) (orb.Point, error) {
 		return orb.Point{}, fmt.Errorf("A position must contain two or more elements, but got `%d`", len(v.Array))
 	}
 	return orb.Point{v.Array[0].Number, v.Array[1].Number}, nil
+}
+
+// OutputRecord is one computed interior point with the envelope metadata its input arrived in.
+// Point is nil for no result.
+type OutputRecord struct {
+	Point *orb.Point
+	Meta  []Member
+}
+
+// Serialize preserves the input's envelope in GeoJSON output; WKT output ignores the envelope and
+// emits one line per record.
+func Serialize(kind InputKind, records []OutputRecord, format OutputFormat) string {
+	var b strings.Builder
+	if format == WKT {
+		for _, r := range records {
+			b.WriteString(pointWKT(r.Point))
+			b.WriteByte('\n')
+		}
+		return b.String()
+	}
+	var v *Value
+	switch kind {
+	case KindGeometry:
+		var point *orb.Point
+		if len(records) > 0 {
+			point = records[0].Point
+		}
+		v = pointGeometry(point)
+	case KindFeature:
+		var record OutputRecord
+		if len(records) > 0 {
+			record = records[0]
+		}
+		v = featureFor(record)
+	case KindFeatureCollection:
+		features := make([]*Value, 0, len(records))
+		for _, r := range records {
+			features = append(features, featureFor(r))
+		}
+		v = &Value{Kind: Object, Object: []Member{
+			{Key: "type", Value: &Value{Kind: String, String: "FeatureCollection"}},
+			{Key: "features", Value: &Value{Kind: Array, Array: features}},
+		}}
+	}
+	writeJSON(&b, v)
+	b.WriteByte('\n')
+	return b.String()
+}
+
+// featureFor puts type first, then the input's metadata in order, then geometry.
+func featureFor(r OutputRecord) *Value {
+	members := make([]Member, 0, len(r.Meta)+2)
+	members = append(members, Member{Key: "type", Value: &Value{Kind: String, String: "Feature"}})
+	members = append(members, r.Meta...)
+	members = append(members, Member{Key: "geometry", Value: pointGeometry(r.Point)})
+	return &Value{Kind: Object, Object: members}
+}
+
+func pointGeometry(p *orb.Point) *Value {
+	if p == nil {
+		return &Value{Kind: Null}
+	}
+	return &Value{Kind: Object, Object: []Member{
+		{Key: "type", Value: &Value{Kind: String, String: "Point"}},
+		{Key: "coordinates", Value: &Value{Kind: Array, Array: []*Value{
+			{Kind: Number, Number: p[0]},
+			{Kind: Number, Number: p[1]},
+		}}},
+	}}
+}
+
+// pointWKT writes JTS's form: a space after the type name and POINT EMPTY for no result.
+// Coordinates are plain decimal, never exponential.
+func pointWKT(p *orb.Point) string {
+	if p == nil {
+		return "POINT EMPTY"
+	}
+	return "POINT (" + wktNumber(p[0]) + " " + wktNumber(p[1]) + ")"
+}
+
+func wktNumber(v float64) string {
+	switch {
+	case math.IsInf(v, 1):
+		return "inf"
+	case math.IsInf(v, -1):
+		return "-inf"
+	case math.IsNaN(v):
+		return "NaN"
+	}
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+// WriteOutput writes to the file at outputPath when one is given, otherwise to out.
+func WriteOutput(text string, outputPath *string, out io.Writer) error {
+	if outputPath != nil {
+		return os.WriteFile(*outputPath, []byte(text), 0o666)
+	}
+	_, err := io.WriteString(out, text)
+	return err
 }

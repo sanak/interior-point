@@ -5,6 +5,7 @@ package clitest
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -458,5 +459,164 @@ func TestReadInputKeepsTheLastDuplicateGeometry(t *testing.T) {
 	}
 	if rec.Meta == nil || metaGet(rec.Meta, "geometry") != nil {
 		t.Errorf("meta %+v", rec.Meta)
+	}
+}
+
+// io_output_tests
+
+func ptp(x, y float64) *orb.Point { p := orb.Point{x, y}; return &p }
+
+// featureWith builds the metadata of a Feature that carried id before properties.
+func featureWith(id, key string, value float64) []cli.Member {
+	return []cli.Member{
+		{Key: "id", Value: &cli.Value{Kind: cli.String, String: id}},
+		{Key: "properties", Value: &cli.Value{Kind: cli.Object, Object: []cli.Member{
+			{Key: key, Value: &cli.Value{Kind: cli.Number, Number: value}},
+		}}},
+	}
+}
+
+func serializeOne(kind cli.InputKind, p *orb.Point, meta []cli.Member, format cli.OutputFormat) string {
+	return cli.Serialize(kind, []cli.OutputRecord{{Point: p, Meta: meta}}, format)
+}
+
+func TestSerialisesAGeometryKindPointAsBareGeoJSON(t *testing.T) {
+	got := serializeOne(cli.KindGeometry, ptp(5, 5), nil, cli.GeoJSON)
+	if want := "{\"type\":\"Point\",\"coordinates\":[5,5]}\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesCoordinatesOutsideThePlainDecimalBandInExponentialForm(t *testing.T) {
+	got := serializeOne(cli.KindGeometry, ptp(1e21, 1e-7), nil, cli.GeoJSON)
+	if want := "{\"type\":\"Point\",\"coordinates\":[1e+21,1e-7]}\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestBreaksATieBetweenEquallyShortFormsTowardsTheEvenDigit(t *testing.T) {
+	got := serializeOne(cli.KindGeometry, ptp(1186772172624852.2, 0), nil, cli.GeoJSON)
+	if want := "{\"type\":\"Point\",\"coordinates\":[1186772172624852.2,0]}\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesNegativeZeroAsZero(t *testing.T) {
+	got := serializeOne(cli.KindGeometry, ptp(math.Copysign(0, -1), 0), nil, cli.GeoJSON)
+	if want := "{\"type\":\"Point\",\"coordinates\":[0,0]}\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesAWholePassThroughPropertyWithoutADecimalPoint(t *testing.T) {
+	meta := []cli.Member{{Key: "properties", Value: &cli.Value{Kind: cli.Object, Object: []cli.Member{
+		{Key: "n", Value: &cli.Value{Kind: cli.Number, Number: 1.0}},
+	}}}}
+	got := serializeOne(cli.KindFeature, ptp(5, 5), meta, cli.GeoJSON)
+	want := "{\"type\":\"Feature\",\"properties\":{\"n\":1},\"geometry\":{\"type\":\"Point\",\"coordinates\":[5,5]}}\n"
+	if got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesAGeometryKindEmptyResultAsJSONNull(t *testing.T) {
+	if got := serializeOne(cli.KindGeometry, nil, nil, cli.GeoJSON); got != "null\n" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesWktOneLinePerRecordPointEmptyForAnEmptyResult(t *testing.T) {
+	got := cli.Serialize(cli.KindFeatureCollection, []cli.OutputRecord{{Point: ptp(5, 5)}, {}}, cli.WKT)
+	if want := "POINT (5 5)\nPOINT EMPTY\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestRebuildsAFeatureAroundThePointWithMetaIntact(t *testing.T) {
+	got := serializeOne(cli.KindFeature, ptp(5, 5), featureWith("a", "n", 1), cli.GeoJSON)
+	want := "{\"type\":\"Feature\",\"id\":\"a\",\"properties\":{\"n\":1},\"geometry\":{\"type\":\"Point\",\"coordinates\":[5,5]}}\n"
+	if got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestRebuildsAFeatureCollectionInRecordOrderNullGeometriesKept(t *testing.T) {
+	got := cli.Serialize(cli.KindFeatureCollection, []cli.OutputRecord{
+		{Point: ptp(5, 5), Meta: featureWith("a", "n", 1)},
+		{Meta: featureWith("b", "n", 2)},
+	}, cli.GeoJSON)
+	if !strings.HasPrefix(got, "{\"type\":\"FeatureCollection\",\"features\":[") {
+		t.Errorf("got %q", got)
+	}
+	if !strings.Contains(got, "\"geometry\":null") || !strings.HasSuffix(got, "}\n") {
+		t.Errorf("got %q", got)
+	}
+	if strings.Index(got, "\"id\":\"a\"") < 0 || strings.Index(got, "\"id\":\"a\"") > strings.Index(got, "\"id\":\"b\"") {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesZeroRecordsInWktModeAsZeroLines(t *testing.T) {
+	if got := cli.Serialize(cli.KindFeatureCollection, nil, cli.WKT); got != "" {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesZeroRecordsInGeoJSONModeAsAnEmptyCollection(t *testing.T) {
+	got := cli.Serialize(cli.KindFeatureCollection, nil, cli.GeoJSON)
+	if want := "{\"type\":\"FeatureCollection\",\"features\":[]}\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesNegativeZeroAsMinusZeroInWkt(t *testing.T) {
+	got := serializeOne(cli.KindGeometry, ptp(math.Copysign(0, -1), 1), nil, cli.WKT)
+	if want := "POINT (-0 1)\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesNonFiniteCoordinates(t *testing.T) {
+	inf, nan := math.Inf(1), math.NaN()
+	if got, want := serializeOne(cli.KindGeometry, ptp(inf, 0.5), nil, cli.WKT), "POINT (inf 0.5)\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+	if got, want := serializeOne(cli.KindGeometry, ptp(inf, 0.5), nil, cli.GeoJSON), "{\"type\":\"Point\",\"coordinates\":[null,0.5]}\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+	if got, want := serializeOne(cli.KindGeometry, ptp(-inf, nan), nil, cli.WKT), "POINT (-inf NaN)\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestSerialisesWktWithoutExponent(t *testing.T) {
+	got := serializeOne(cli.KindGeometry, ptp(1e30, 2e-8), nil, cli.WKT)
+	if want := "POINT (1000000000000000000000000000000 0.00000002)\n"; got != want {
+		t.Errorf("got %q", got)
+	}
+}
+
+func TestWriteOutputWritesTheFileInsteadOfTheSinkWhenAPathIsGiven(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "output.txt")
+	var sink strings.Builder
+	if err := cli.WriteOutput("POINT (5 5)\n", &path, &sink); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "POINT (5 5)\n" || sink.Len() != 0 {
+		t.Errorf("file %q sink %q", data, sink.String())
+	}
+}
+
+func TestWriteOutputUsesTheSinkWhenNoPathIsGiven(t *testing.T) {
+	var sink strings.Builder
+	if err := cli.WriteOutput("POINT (5 5)\n", nil, &sink); err != nil {
+		t.Fatal(err)
+	}
+	if sink.String() != "POINT (5 5)\n" {
+		t.Errorf("sink %q", sink.String())
 	}
 }
