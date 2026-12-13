@@ -24,7 +24,6 @@ import (
 // scan line crosses a ring an odd number of times, as JTS's assertion does. A ring with a NaN
 // ordinate in Y can cause that.
 //
-// @jts InteriorPoint#getInteriorPoint(Geometry)
 // @jts-deviate package-level name; reshapes orb.Ring, orb.Bound and open rings first, and returns false for empty input.
 func InteriorPoint(geom orb.Geometry) (orb.Point, bool) {
 	return algorithm.InteriorPoint(adapter.Normalize(geom))

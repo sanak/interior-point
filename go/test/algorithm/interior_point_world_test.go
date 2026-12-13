@@ -72,11 +72,13 @@ func TestWorldWKTInteriorPoints(t *testing.T) {
 	for i, wktStr := range wktStrings {
 		g := utils.ReadWKT(wktStr)
 
-		if coord, ok := interiorpoint.InteriorPoint(g); ok && locate.Locate(coord, g) != geom.INTERIOR {
+		coord, ok := interiorpoint.InteriorPoint(g)
+		if !ok {
+			failures = append(failures, fmt.Sprintf("Geometry %d: no interior point", i+1))
+		} else if locate.Locate(coord, g) != geom.INTERIOR {
 			failures = append(failures, fmt.Sprintf(
 				"Geometry %d: interior point (%v, %v) not contained in geometry", i+1, coord[0], coord[1]))
 		}
-		// If there is no point, the geometry is empty — that's acceptable.
 
 		count++
 	}
@@ -86,8 +88,8 @@ func TestWorldWKTInteriorPoints(t *testing.T) {
 			len(failures), count, strings.Join(failures, "\n"))
 	}
 
-	// Sanity check: we should have processed a significant number of geometries
-	if count <= 100 {
-		t.Errorf("Expected >100 geometries in world.wkt, got %d", count)
+	// Sanity check: world.wkt holds exactly 244 geometries
+	if count != 244 {
+		t.Errorf("Expected 244 geometries in world.wkt, got %d", count)
 	}
 }
