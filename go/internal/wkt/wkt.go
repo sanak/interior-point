@@ -331,6 +331,14 @@ func (p *parser) number() (float64, error) {
 	if err != nil && !(errors.Is(err, strconv.ErrRange) && math.IsInf(v, 0)) {
 		return 0, p.errf("bad number %q", s[start:i])
 	}
+	// A number ends at a separator, so "1-2" and "1.5.5" are not two numbers.
+	if i < len(s) {
+		switch s[i] {
+		case ' ', '\t', '\n', '\r', '\f', '\v', ',', ')':
+		default:
+			return 0, p.errf("expected a separator after %q", s[start:i])
+		}
+	}
 	p.pos = i
 	return v, nil
 }
