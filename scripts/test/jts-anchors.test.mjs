@@ -164,7 +164,8 @@ describe("scanPortAnchors", () => {
     // The Rust verify port adds one: the fixture sweep's note carrying the same
     // deviation. InteriorPointLine#add's guard for a NaN-borne null centroid adds
     // one per language.
-    assert.equal(kinds["jts-deviate"], 32);
+    // The Go port adds seventeen deviate tags (49 in all).
+    assert.equal(kinds["jts-deviate"], 49);
     // The geometry adapters (6 in TypeScript, 4 in Rust — Rust needs no
     // Coordinate or Envelope alias but does define its own ring envelope, since
     // geo's BoundingRect is a dev-dependency), the Assert shim's 3,
@@ -189,7 +190,8 @@ describe("scanPortAnchors", () => {
     // `CentroidFirstInteriorPoint.ts`'s `centroidFirstInteriorPoint`.
     // The Rust half adds the second: `centroid_first_interior_point.rs`'s module
     // tag, which is where Rust puts what TypeScript put on the function.
-    assert.equal(kinds["jts-adapter"], 51);
+    // The Go port adds twenty, one of them the benchmark's InteriorPointAreaPerfTest stand-in (71 in all).
+    assert.equal(kinds["jts-adapter"], 71);
   });
 });
 
@@ -405,6 +407,7 @@ describe("runAnchors", () => {
         "}",
       ].join("\n"),
       "js/src/Foo.ts": "/** @jts Foo#bar(int) */\nexport function bar() {}\n",
+      "go/foo.go": "// @jts Foo#bar(int)\nfunc bar() {}\n",
     });
     const { violations } = runAnchors(root);
     const unported = violations.filter((v) => v.kind === "unported");

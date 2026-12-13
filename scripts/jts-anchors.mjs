@@ -9,6 +9,7 @@ export const PORT_DIRS = ["js/src", "js/test", "rs/core/src", "rs/core/tests", "
 export const PORTS = {
   js: ["js/src", "js/test"],
   rs: ["rs/core/src", "rs/core/tests", "rs/core/benches"],
+  go: ["go"],
 };
 const SOURCE_EXTENSIONS = [".ts", ".rs", ".go"];
 const ANCHOR_RE = /@jts(-deviate|-omit|-adapter)?(?:\s+(.*?))?\s*(?:\*\/)?\s*$/;
