@@ -4,11 +4,13 @@
 package clitest
 
 import (
+	"bytes"
 	"errors"
 	"math"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -618,5 +620,562 @@ func TestWriteOutputUsesTheSinkWhenNoPathIsGiven(t *testing.T) {
 	}
 	if sink.String() != "POINT (5 5)\n" {
 		t.Errorf("sink %q", sink.String())
+	}
+}
+
+// run_tests
+
+func drive(argv []string, stdin string) (int, string, string) {
+	var out, errOut bytes.Buffer
+	code := cli.Run(argv, &out, &errOut, func() (string, error) { return stdin, nil })
+	return code, out.String(), errOut.String()
+}
+
+func args(a ...string) []string { return a }
+
+func TestWktLiteralInGeojsonOutByDefault(t *testing.T) {
+	code, out, err := drive(args("-i", "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[5,5]}\n" || err != "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestReadsACoordinateBackAsTheDoubleItWasWrittenAs(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"Point","coordinates":[-7.464683915807455e-51,1.1867721726248522e15]}`), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[-7.464683915807455e-51,1186772172624852.2]}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestGeojsonGeometryLiteralInWktOut(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}`, "-f", "wkt"), "")
+	if code != 0 || out != "POINT (5 5)\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestFeatureInFeatureOutPropertiesAndIdIntactBboxGone(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"Feature","bbox":[0,0,10,10],"id":"a","properties":{"name":"x"},
+                    "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}}`), "")
+	if code != 0 {
+		t.Fatalf("code %d", code)
+	}
+	if strings.Contains(out, "bbox") {
+		t.Error(out)
+	}
+	for _, want := range []string{`"id":"a"`, `"name":"x"`, `"coordinates":[5,5]`} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in %s", want, out)
+		}
+	}
+}
+
+func TestFeatureCollectionFileInFeatureCollectionOutOrderKeptBboxGone(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "collection.geojson")
+	content := `{"type":"FeatureCollection","bbox":[0,0,30,10],"features":[
+                {"type":"Feature","id":1,"properties":{"n":1},
+                 "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
+                {"type":"Feature","id":2,"properties":{"n":2},
+                 "geometry":{"type":"Polygon","coordinates":[[[20,0],[30,0],[30,10],[20,10],[20,0]]]}}]}`
+	if e := os.WriteFile(path, []byte(content), 0o666); e != nil {
+		t.Fatal(e)
+	}
+	code, out, _ := drive(args("-i", path), "")
+	if code != 0 || strings.Contains(out, "bbox") {
+		t.Fatalf("%d %s", code, out)
+	}
+	a, b := strings.Index(out, "[5,5]"), strings.Index(out, "[25,5]")
+	if a < 0 || b < 0 || a >= b {
+		t.Errorf("%s", out)
+	}
+}
+
+func TestFeatureCollectionInWithFormatWktOneLinePerFeatureInOrder(t *testing.T) {
+	code, out, _ := drive(args("-f", "wkt", "-i", `{"type":"FeatureCollection","features":[
+                    {"type":"Feature","properties":null,
+                     "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
+                    {"type":"Feature","properties":null,
+                     "geometry":{"type":"Polygon","coordinates":[]}}]}`), "")
+	if code != 0 || out != "POINT (5 5)\nPOINT EMPTY\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestAnEmptyResultStaysInsideTheEnvelope(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"FeatureCollection","features":[
+                    {"type":"Feature","properties":{"n":1},
+                     "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
+                    {"type":"Feature","properties":{"n":2},
+                     "geometry":{"type":"Polygon","coordinates":[]}}]}`), "")
+	if code != 0 || !strings.Contains(out, `"geometry":null`) || strings.Count(out, `"type":"Feature"`) != 2 {
+		t.Errorf("%d %s", code, out)
+	}
+}
+
+// Numbers survive the round trip in JSON.stringify form at every depth, whatever shape they were written in.
+func TestPropertyNumbersComeBackOutTheWayJsonStringifyWritesThem(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"Feature","properties":{"a":1.0,"b":2.50,"c":1e2,"d":3,"e":-0,
+                    "nest":{"x":4.0,"y":[1.0,1e21]}},
+                    "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}}`), "")
+	want := `{"type":"Feature","properties":{"a":1,"b":2.5,"c":100,"d":3,"e":0,` +
+		`"nest":{"x":4,"y":[1,1e+21]}},` +
+		`"geometry":{"type":"Point","coordinates":[5,5]}}` + "\n"
+	if code != 0 || out != want {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestRunReadsStdinWhenInputIsAbsent(t *testing.T) {
+	code, out, _ := drive(nil, "POINT (1 2)")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[1,2]}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestOutputWritesTheFileAndNothingReachesStdout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "run-output.txt")
+	code, out, _ := drive(args("-f", "wkt", "-o", path, "-i", "POINT (1 2)"), "")
+	written, e := os.ReadFile(path)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if code != 0 || out != "" || string(written) != "POINT (1 2)\n" {
+		t.Errorf("%d %q %q", code, out, written)
+	}
+}
+
+func TestQuietSuppressesTheResultEntirelyAndBeatsOutput(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "must-not-exist.txt")
+	code, out, err := drive(args("-q", "-o", path, "-i", "POINT (1 2)"), "")
+	if code != 0 || out != "" || err != "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+	if _, e := os.Stat(path); e == nil {
+		t.Error("--quiet must beat --output")
+	}
+}
+
+func TestHelpPrintsUsageToOutAndExitsZero(t *testing.T) {
+	code, out, err := drive(args("--help"), "")
+	if code != 0 || !strings.Contains(out, "--input") || err != "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+	code, out, _ = drive(args("-hq"), "")
+	if code != 0 || out != cli.HelpText() {
+		t.Errorf("-hq: %d %q", code, out)
+	}
+}
+
+func TestUnparseableGeometryExitOneStdoutEmptyStderrNonEmpty(t *testing.T) {
+	code, out, err := drive(args("-i", "NOTAGEOM (1 2)"), "")
+	if code != 1 || out != "" || err == "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestShortPositionExitOneNamingItsLength(t *testing.T) {
+	cases := []struct {
+		input  string
+		length int
+	}{
+		{`{"type":"Point","coordinates":[1]}`, 1},
+		{`{"type":"Point","coordinates":[]}`, 0},
+		{`{"type":"MultiPoint","coordinates":[[1]]}`, 1},
+		{`{"type":"LineString","coordinates":[[0,0],[1]]}`, 1},
+		{`{"type":"MultiLineString","coordinates":[[[0,0],[]]]}`, 0},
+		{`{"type":"Polygon","coordinates":[[[0,0],[1],[1,1],[0,0]]]}`, 1},
+		{`{"type":"MultiPolygon","coordinates":[[[[0,0],[1],[1,1],[0,0]]]]}`, 1},
+		{`{"type":"GeometryCollection","geometries":[{"type":"MultiPoint","coordinates":[[1]]}]}`, 1},
+		{`{"type":"Feature","properties":null,"geometry":{"type":"LineString","coordinates":[[0,0],[1]]}}`, 1},
+	}
+	for _, c := range cases {
+		code, out, err := drive(args("-i", c.input), "")
+		want := "A position must contain two or more elements, but got `" + string(rune('0'+c.length)) + "`\n"
+		if code != 1 || out != "" || err != want {
+			t.Errorf("%s: %d %q %q", c.input, code, out, err)
+		}
+	}
+}
+
+func TestRejectsInvalidInputAsTheTypescriptCliDoes(t *testing.T) {
+	for _, input := range []string{
+		"POINT (a b)",
+		"POINT (Infinity 1)",
+		"LINESTRING (0 0, NaN 1, 2 2)",
+		`{"type":"Point","coordinates":["a",1]}`,
+		`{"type":"Point","coordinates":[1,2,null]}`,
+		`{"type":"Point","coordinates":[1e400,2]}`,
+		`{"type":"Point","coordinates":[1]}`,
+		`{"type":"Point","coordinates":[]}`,
+		`{"type":"Point"}`,
+		`{"type":"LineString","coordinates":[[0,0],[1]]}`,
+		`{"type":"LineString","coordinates":[[0,0,5],[2,2,"x"]]}`,
+		`{"type":"LineString","coordinates":5}`,
+		`{"type":"MultiPoint","coordinates":[[1]]}`,
+		`{"type":"MultiPoint","coordinates":[[]]}`,
+		`{"type":"GeometryCollection"}`,
+		`{"type":"GeometryCollection","geometries":[{"type":"Bogus"}]}`,
+		`{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[1]}}`,
+	} {
+		code, out, err := drive(args("-i", input), "")
+		if code != 1 || out != "" || err == "" {
+			t.Errorf("%s: %d %q %q", input, code, out, err)
+		}
+	}
+}
+
+func TestComputesOpenRingsAndEmptyShellsAsTheTypescriptCliDoes(t *testing.T) {
+	cases := [][2]string{
+		{"POLYGON ((0 0, 10 0, 10 10, 0 10))", "[5,5]"},
+		{"POLYGON ((0 0, 1 1))", "[0,0]"},
+		{`{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10]]]}`, "[5,5]"},
+		{`{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4]],[[1,1],[1,2],[2,2]]]}`, "[2,3]"},
+		{`{"type":"Polygon","coordinates":[[[0,0],[4,0],[4,4],[0,4],[0,0]],[]]}`, "[2,2]"},
+		{`{"type":"MultiPolygon","coordinates":[[[]],[[[0,0],[4,0],[4,4],[0,4],[0,0]]]]}`, "[2,2]"},
+		// Both WKT readers take a literal too large for a double as infinity.
+		{"POINT (1e400 2)", "null"},
+		{`{"type":"Polygon","coordinates":[[]]}`, "null"},
+		{`{"type":"Polygon","coordinates":[[],[[0,0],[4,0],[4,4],[0,4],[0,0]]]}`, "null"},
+	}
+	for _, c := range cases {
+		code, out, err := drive(args("-i", c[0]), "")
+		expected := "null"
+		if c[1] != "null" {
+			expected = `{"type":"Point","coordinates":` + c[1] + `}`
+		}
+		if code != 0 || out != expected+"\n" || err != "" {
+			t.Errorf("%s: %d %q %q", c[0], code, out, err)
+		}
+	}
+}
+
+func TestMissingFileExitOneStdoutEmptyStderrNonEmpty(t *testing.T) {
+	code, out, err := drive(args("-i", "/nope/missing.geojson"), "")
+	if code != 1 || out != "" || err == "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestUnwritableOutputPathExitOneStdoutEmptyStderrNonEmpty(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "no-such-dir", "output.txt")
+	code, out, err := drive(args("-o", path, "-i", "POINT (1 2)"), "")
+	if code != 1 || out != "" || err == "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestUnknownFlagExitOneStdoutEmptyUsageOnStderr(t *testing.T) {
+	code, out, err := drive(args("--bogus"), "")
+	if code != 1 || out != "" || !strings.Contains(err, "--input") || strings.Count(err, "Usage:") != 1 {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestReadErrorFromStdinHasNoTimeLine(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := cli.Run(args("-t"), &out, &errOut, func() (string, error) { return "", errors.New("boom") })
+	if code != 1 || errOut.String() != "boom\n" {
+		t.Errorf("%d %q", code, errOut.String())
+	}
+}
+
+// Go-only: Rust's serde and the Go writer agree on these edge cases.
+func TestOverflowingCoordinateRunsToInfAndNull(t *testing.T) {
+	const polygon = "POLYGON ((1.7e308 0, 1.79e308 0, 1.79e308 1, 1.7e308 1, 1.7e308 0))"
+	code, out, _ := drive(args("-i", polygon, "-f", "wkt"), "")
+	if code != 0 || out != "POINT (inf 0.5)\n" {
+		t.Errorf("wkt: %d %q", code, out)
+	}
+	code, out, _ = drive(args("-i", polygon), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[null,0.5]}\n" {
+		t.Errorf("geojson: %d %q", code, out)
+	}
+}
+
+func TestDuplicateMembersKeepFirstPositionLastValue(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"Feature","properties":{"a":1,"a":2,"b":3},"geometry":null}`), "")
+	if code != 0 || out != "{\"type\":\"Feature\",\"properties\":{\"a\":2,\"b\":3},\"geometry\":null}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestRejectsJsonNestedDeeperThanRust(t *testing.T) {
+	nested := func(depth int) string {
+		return `{"type":"Feature","properties":` + strings.Repeat("[", depth) + strings.Repeat("]", depth) + `,"geometry":null}`
+	}
+	if code, _, _ := drive(args("-i", nested(126)), ""); code != 0 {
+		t.Errorf("126: exit %d", code)
+	}
+	if code, out, _ := drive(args("-i", nested(127)), ""); code != 1 || out != "" {
+		t.Errorf("127: exit %d, stdout %q", code, out)
+	}
+}
+
+// verify_tests
+
+const (
+	square              = "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"
+	holeLargerThanShell = "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), (-5 -5, 15 -5, 15 15, -5 15, -5 -5))"
+	oneOfEach           = `{"type":"FeatureCollection","features":[
+        {"type":"Feature","properties":null,
+         "geometry":{"type":"Polygon","coordinates":[[[10,10],[10,10],[10,10],[10,10]]]}},
+        {"type":"Feature","properties":null,
+         "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
+        {"type":"Feature","properties":null,
+         "geometry":{"type":"Polygon","coordinates":[
+            [[0,0],[10,0],[10,10],[0,10],[0,0]],
+            [[-5,-5],[15,-5],[15,15],[-5,15],[-5,-5]]]}},
+        {"type":"Feature","properties":null,"geometry":null}]}`
+)
+
+func TestSummarisesAPassingRunOnStderrAndExitsZero(t *testing.T) {
+	code, out, err := drive(args("--verify", "-i", square), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[5,5]}\n" || err != "verify: 1 records, 1 interior\n" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestVerifyLeavesStdoutByteIdenticalToTheSameRunWithoutTheFlag(t *testing.T) {
+	for _, in := range []string{square, holeLargerThanShell} {
+		_, plain, _ := drive(args("-i", in), "")
+		_, verified, _ := drive(args("--verify", "-i", in), "")
+		if plain != verified {
+			t.Errorf("%q != %q", plain, verified)
+		}
+	}
+}
+
+func TestNamesTheFailingRecordAndExitsTwo(t *testing.T) {
+	code, out, err := drive(args("--verify", "-i", holeLargerThanShell), "")
+	if code != 2 || out != "{\"type\":\"Point\",\"coordinates\":[-2.5,5]}\n" ||
+		err != "verify: 1 records, 1 off-geometry\nverify: record 1: off-geometry\n" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestListsEachOutcomeThatOccurredInDeclarationOrder(t *testing.T) {
+	code, _, err := drive(args("--verify", "-i", oneOfEach), "")
+	want := "verify: 4 records, 1 interior, 1 on-geometry, 1 off-geometry, 1 unverifiable\n" +
+		"verify: record 3: off-geometry\n"
+	if code != 2 || err != want {
+		t.Errorf("%d %q", code, err)
+	}
+}
+
+// An unverifiable record is not a failure: it gets no line of its own and does not change the exit code.
+func TestAnUnverifiableRecordAloneStillExitsZero(t *testing.T) {
+	code, _, err := drive(args("--verify", "-i", `{"type":"Feature","properties":null,"geometry":null}`), "")
+	if code != 0 || err != "verify: 1 records, 1 unverifiable\n" {
+		t.Errorf("%d %q", code, err)
+	}
+}
+
+func TestReportsZeroRecordsWithoutAnyOutcomeWords(t *testing.T) {
+	code, _, err := drive(args("--verify", "-i", `{"type":"FeatureCollection","features":[]}`), "")
+	if code != 0 || err != "verify: 0 records\n" {
+		t.Errorf("%d %q", code, err)
+	}
+}
+
+func TestQuietMakesAPassingVerifiedRunCompletelySilent(t *testing.T) {
+	code, out, err := drive(args("--verify", "--quiet", "-i", square), "")
+	if code != 0 || out != "" || err != "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestQuietKeepsTheFailureLineAndTheExitCode(t *testing.T) {
+	code, out, err := drive(args("--verify", "--quiet", "-i", holeLargerThanShell), "")
+	if code != 2 || out != "" || err != "verify: record 1: off-geometry\n" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+// centroid_first_tests
+
+const (
+	triangle         = "POLYGON ((0 0, 10 0, 0 10, 0 0))"
+	triangleCentroid = "{\"type\":\"Point\",\"coordinates\":[3.333333333333333,3.333333333333333]}\n"
+	donut            = "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), (3 3, 7 3, 7 7, 3 7, 3 3))"
+)
+
+func TestReturnsTheCentroidWhereTheAlgorithmReturnsSomethingElse(t *testing.T) {
+	code, out, err := drive(args("-i", triangle, "-c"), "")
+	if code != 0 || out != triangleCentroid || err != "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestTheLongSpellingIsTheSameFlag(t *testing.T) {
+	code, out, _ := drive(args("-i", triangle, "--centroid-first"), "")
+	if code != 0 || out != triangleCentroid {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestWithoutTheFlagThePointIsTheAlgorithmsOwn(t *testing.T) {
+	code, out, _ := drive(args("-i", triangle), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[2.5,5]}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestFallsBackWhenTheCentroidIsInAHole(t *testing.T) {
+	code, out, _ := drive(args("-i", donut, "-c"), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[1.5,5]}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestLeavesALinealRecordToTheAlgorithm(t *testing.T) {
+	code, out, _ := drive(args("-i", "LINESTRING (0 0, 10 10)", "-c"), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[0,0]}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestAppliesToEveryRecordOfAFeatureCollection(t *testing.T) {
+	code, out, _ := drive(args("-i", `{"type":"FeatureCollection","features":[
+                {"type":"Feature","properties":{"n":1},
+                 "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[0,10],[0,0]]]}},
+                {"type":"Feature","properties":{"n":2},
+                 "geometry":{"type":"LineString","coordinates":[[0,0],[10,10]]}}]}`, "-c"), "")
+	if code != 0 || !strings.Contains(out, `"coordinates":[3.333333333333333,3.333333333333333]`) ||
+		!strings.Contains(out, `"coordinates":[0,0]`) || strings.Count(out, `"type":"Feature"`) != 2 {
+		t.Errorf("%d %s", code, out)
+	}
+}
+
+func TestFormatWktWritesTheCentroid(t *testing.T) {
+	code, out, _ := drive(args("-i", triangle, "-c", "-f", "wkt"), "")
+	if code != 0 || out != "POINT (3.333333333333333 3.333333333333333)\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
+func TestCentroidFirstQuietStillSuppressesTheResult(t *testing.T) {
+	code, out, err := drive(args("-i", triangle, "-c", "-q"), "")
+	if code != 0 || out != "" || err != "" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestVerifyChecksTheCentroidItProduced(t *testing.T) {
+	code, out, err := drive(args("-i", triangle, "-c", "-v"), "")
+	if code != 0 || out != triangleCentroid || err != "verify: 1 records, 1 interior\n" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+func TestVerifyChecksTheFallbackWhenTheCentroidWasRejected(t *testing.T) {
+	code, out, err := drive(args("-i", donut, "-c", "-v"), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[1.5,5]}\n" || err != "verify: 1 records, 1 interior\n" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+// The two flags do not interfere. This polygon's centroid locates as EXTERIOR, so -c falls straight
+// through, and --verify then rejects the algorithm's own point exactly as it does without -c.
+func TestVerifyStillExitsTwoOnThePolygonWhoseHoleSwallowsItsShell(t *testing.T) {
+	code, out, err := drive(args("-i", holeLargerThanShell, "-c", "-v"), "")
+	if code != 2 || out != "{\"type\":\"Point\",\"coordinates\":[-2.5,5]}\n" ||
+		err != "verify: 1 records, 1 off-geometry\nverify: record 1: off-geometry\n" {
+		t.Errorf("%d %q %q", code, out, err)
+	}
+}
+
+// time_tests
+
+const twoFeatures = `{"type":"FeatureCollection","features":[
+        {"type":"Feature","properties":null,
+         "geometry":{"type":"Polygon","coordinates":[[[0,0],[10,0],[10,10],[0,10],[0,0]]]}},
+        {"type":"Feature","properties":null,"geometry":null}]}`
+
+var millis = regexp.MustCompile(`^\d+\.\d ms$`)
+
+// timeLine splits the --time line into its record count and the phases it names, in order. Each duration
+// is checked for shape and then dropped: asserting a number would fail on a slow machine rather than on a bug.
+func timeLine(t *testing.T, errText string) (int, []string) {
+	t.Helper()
+	for _, line := range strings.Split(errText, "\n") {
+		rest, ok := strings.CutPrefix(line, "time: ")
+		if !ok {
+			continue
+		}
+		count, segments, ok := strings.Cut(rest, " records, ")
+		if !ok {
+			t.Fatalf("unexpected time line %q", line)
+		}
+		var phases []string
+		for _, segment := range strings.Split(segments, ", ") {
+			name, duration, ok := strings.Cut(segment, " ")
+			if !ok || !millis.MatchString(duration) {
+				t.Fatalf("unexpected segment %q", segment)
+			}
+			phases = append(phases, name)
+		}
+		n := 0
+		for _, c := range count {
+			n = n*10 + int(c-'0')
+		}
+		return n, phases
+	}
+	t.Fatalf("no time line in %q", errText)
+	return 0, nil
+}
+
+func TestNamesReadComputeWriteAndTotalInThatOrder(t *testing.T) {
+	code, _, err := drive(args("-i", square, "-t"), "")
+	n, phases := timeLine(t, err)
+	if code != 0 || n != 1 || !reflect.DeepEqual(phases, []string{"read", "compute", "write", "total"}) {
+		t.Errorf("%d %d %v", code, n, phases)
+	}
+}
+
+func TestTimeLeavesStdoutExactlyAsItWasWithoutTheFlag(t *testing.T) {
+	_, plain, _ := drive(args("-i", twoFeatures), "")
+	_, timed, _ := drive(args("-i", twoFeatures, "-t"), "")
+	if plain != timed {
+		t.Errorf("%q != %q", plain, timed)
+	}
+}
+
+func TestDropsTheWritePhaseUnderQuiet(t *testing.T) {
+	code, out, err := drive(args("-i", square, "-t", "-q"), "")
+	_, phases := timeLine(t, err)
+	if code != 0 || out != "" || !reflect.DeepEqual(phases, []string{"read", "compute", "total"}) {
+		t.Errorf("%d %q %v", code, out, phases)
+	}
+}
+
+func TestAddsAVerifyPhaseBetweenComputeAndWrite(t *testing.T) {
+	code, _, err := drive(args("-i", square, "-t", "-v"), "")
+	_, phases := timeLine(t, err)
+	if code != 0 || !reflect.DeepEqual(phases, []string{"read", "compute", "verify", "write", "total"}) {
+		t.Errorf("%d %v", code, phases)
+	}
+}
+
+func TestPrintsItsLineAfterTheVerificationLinesAndKeepsTheirExitCode(t *testing.T) {
+	code, _, err := drive(args("-i", holeLargerThanShell, "-t", "-v"), "")
+	lines := strings.Split(strings.TrimSuffix(err, "\n"), "\n")
+	if code != 2 || len(lines) != 3 ||
+		lines[0] != "verify: 1 records, 1 off-geometry" || lines[1] != "verify: record 1: off-geometry" ||
+		!strings.HasPrefix(lines[2], "time: ") {
+		t.Errorf("%d %q", code, err)
+	}
+}
+
+func TestCountsEveryRecordOfAFeatureCollection(t *testing.T) {
+	code, _, err := drive(args("-i", twoFeatures, "-t"), "")
+	if n, _ := timeLine(t, err); code != 0 || n != 2 {
+		t.Errorf("%d %d", code, n)
+	}
+}
+
+func TestSaysNothingAboutTimeWhenTheInputCouldNotBeRead(t *testing.T) {
+	code, _, err := drive(args("-i", "NOTAGEOM (1 2)", "-t"), "")
+	if code != 1 || strings.Contains(err, "time: ") {
+		t.Errorf("%d %q", code, err)
 	}
 }
