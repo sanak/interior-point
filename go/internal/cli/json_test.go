@@ -27,7 +27,7 @@ func TestParseJSONKeepsMemberOrderAndLastDuplicate(t *testing.T) {
 func TestParseJSONRejects(t *testing.T) {
 	for _, in := range []string{
 		`{"a":1} x`, `{"a":1,}`, `{"a":01}`, `{"a":+1}`, `{"a":NaN}`, `{"a":1e400}`,
-		`{"a":"\ud800"}`, `{"a":"` + "\x01" + `"}`, `{/*c*/"a":1}`, `{"a":1}` + "\v",
+		`{"a":"\ud800"}`, `{"s":"\udc00"}`, `{"s":"\ud800\u0041"}`, `{"s":"\ud800A"}`, `{"a":"` + "\x01" + `"}`, `{/*c*/"a":1}`, `{"a":1}` + "\v",
 	} {
 		if _, err := ParseJSON(in); err == nil {
 			t.Errorf("ParseJSON(%q) succeeded, want an error", in)
@@ -48,7 +48,7 @@ func TestParseJSONDepthLimit(t *testing.T) {
 }
 
 func TestParseJSONSurrogatePair(t *testing.T) {
-	v, err := ParseJSON(`{"s":"😀"}`)
+	v, err := ParseJSON(`{"s":"\ud83d\ude00"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
