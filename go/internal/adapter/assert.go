@@ -4,8 +4,8 @@ package adapter
 //
 // @jts-adapter Assert
 
-// Panics with the message if the given assertion is not true, as Rust's assert! does for
-// JTS's AssertionFailedException.
+// Panics with the message if the given assertion is not true. The panic stands in for JTS's
+// AssertionFailedException and carries JTS's message.
 //
 // @param assertion a condition that is supposed to be true
 // @param message a description of the assertion

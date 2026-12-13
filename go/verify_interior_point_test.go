@@ -166,3 +166,19 @@ func TestOpenRingMatchesClosedRing(t *testing.T) {
 	expect(t, "open ring", VerifyInteriorPoint(&p, open), VerifyInteriorPoint(&p, closed))
 	expect(t, "open ring interior", VerifyInteriorPoint(&p, open), Interior)
 }
+
+func TestVerificationStringNamesEveryValueAndFallsBackToItsNumber(t *testing.T) {
+	cases := map[Verification]string{
+		Interior:         "interior",
+		OnGeometry:       "on-geometry",
+		OffGeometry:      "off-geometry",
+		Unverifiable:     "unverifiable",
+		Verification(7):  "Verification(7)",
+		Verification(-1): "Verification(-1)",
+	}
+	for v, want := range cases {
+		if got := v.String(); got != want {
+			t.Errorf("Verification(%d).String() = %q, want %q", int(v), got, want)
+		}
+	}
+}

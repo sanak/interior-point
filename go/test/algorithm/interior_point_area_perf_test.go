@@ -34,7 +34,7 @@ func BenchmarkInteriorPoint(b *testing.B) {
 		geom := utils.ReducePrecision(star, scale)
 
 		b.Run(strconv.Itoa(nPts), func(b *testing.B) {
-			for i := 0; i < b.N; i++ {
+			for b.Loop() {
 				interiorpoint.InteriorPoint(geom)
 			}
 		})

@@ -21,11 +21,11 @@ func CreateSineStar(centreX, centreY, size float64, nPts, nArms int, armRatio fl
 		armAngFrac := ptArcFrac - math.Floor(ptArcFrac)
 		armAng := 2.0 * math.Pi * armAngFrac
 		armLenFrac := (math.Cos(armAng) + 1.0) / 2.0
-		curveRadius := insideRadius + armMaxLen*armLenFrac
+		curveRadius := insideRadius + float64(armMaxLen*armLenFrac)
 
 		ang := float64(i) * (2.0 * math.Pi / float64(nPts))
-		x := curveRadius*math.Cos(ang) + centreX
-		y := curveRadius*math.Sin(ang) + centreY
+		x := float64(curveRadius*math.Cos(ang)) + centreX
+		y := float64(curveRadius*math.Sin(ang)) + centreY
 		ring = append(ring, orb.Point{x, y})
 	}
 	// Close the ring

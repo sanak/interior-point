@@ -22,6 +22,9 @@ import (
 // types, and the point is then the zero value. An orb.Ring and an orb.Bound are read as
 // InteriorPoint reads them, and an open polygon ring is closed first.
 //
+// It panics with "Interior Point robustness failure: odd number of scanline crossings" if a
+// scan line crosses a ring an odd number of times, as InteriorPoint does.
+//
 // @jts-adapter InteriorPoint — an original surface with no JTS counterpart:
 //
 //	JTS has no centroid-first entry point, and nothing here is ported. Every

@@ -2,6 +2,7 @@ package interiorpoint
 
 import (
 	"math"
+	"strconv"
 
 	"github.com/paulmach/orb"
 
@@ -36,7 +37,8 @@ const (
 )
 
 // String returns the words the CLI prints: "interior", "on-geometry", "off-geometry" or
-// "unverifiable", matching the TypeScript port's enum values.
+// "unverifiable", matching the TypeScript port's enum values. Any other value reads
+// "Verification(N)".
 func (v Verification) String() string {
 	switch v {
 	case Interior:
@@ -48,7 +50,7 @@ func (v Verification) String() string {
 	case Unverifiable:
 		return "unverifiable"
 	}
-	return "unknown"
+	return "Verification(" + strconv.Itoa(int(v)) + ")"
 }
 
 // VerifyInteriorPoint reports where point sits relative to geometry.
