@@ -85,7 +85,7 @@ func (c *Centroid) addGeometry(geom orb.Geometry) {
 		}
 	case orb.MultiPolygon:
 		for _, poly := range geom {
-			c.addPolygon(poly)
+			c.addGeometry(poly)
 		}
 	case orb.Collection:
 		for _, g := range geom {
