@@ -219,6 +219,17 @@ func decodeChecked(v *Value) (orb.Geometry, error) {
 	if v.Kind != Object {
 		return nil, errors.New("Geometry must be an object")
 	}
+	// Rust's deserializer rejects a bbox that is not null or an array of numbers; the Go decoder would otherwise drop it.
+	if bbox := v.Get("bbox"); bbox != nil && bbox.Kind != Null {
+		if bbox.Kind != Array {
+			return nil, errors.New("bbox must be an array of numbers")
+		}
+		for _, e := range bbox.Array {
+			if e.Kind != Number {
+				return nil, errors.New("bbox must be an array of numbers")
+			}
+		}
+	}
 	t, _ := typeMember(v)
 	if t == "GeometryCollection" {
 		geometries := v.Get("geometries")

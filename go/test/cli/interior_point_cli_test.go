@@ -1186,3 +1186,29 @@ func TestSaysNothingAboutTimeWhenTheInputCouldNotBeRead(t *testing.T) {
 		t.Errorf("%d %q", code, err)
 	}
 }
+
+func TestChecksAGeometrysBboxAsRustDoes(t *testing.T) {
+	const point = "{\"type\":\"Point\",\"coordinates\":[1,2]}\n"
+	cases := []struct {
+		name, input string
+		code        int
+	}{
+		{"string", `{"type":"Point","coordinates":[1,2],"bbox":"x"}`, 1},
+		{"non-number element", `{"type":"Point","coordinates":[1,2],"bbox":[1,"a"]}`, 1},
+		{"object", `{"type":"Point","coordinates":[1,2],"bbox":{}}`, 1},
+		{"null", `{"type":"Point","coordinates":[1,2],"bbox":null}`, 0},
+		{"empty array", `{"type":"Point","coordinates":[1,2],"bbox":[]}`, 0},
+		{"in a Feature geometry", `{"type":"Feature","properties":null,"geometry":{"type":"Point","coordinates":[1,2],"bbox":"x"}}`, 1},
+		{"in a collection member", `{"type":"GeometryCollection","geometries":[{"type":"Point","coordinates":[1,2],"bbox":"x"}]}`, 1},
+	}
+	for _, c := range cases {
+		code, out, _ := drive(args("-i", c.input), "")
+		want := ""
+		if c.code == 0 {
+			want = point
+		}
+		if code != c.code || out != want {
+			t.Errorf("%s: %d %q", c.name, code, out)
+		}
+	}
+}
