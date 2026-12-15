@@ -1026,6 +1026,30 @@ mod centroid_first_tests {
     }
 
     #[test]
+    fn skips_an_empty_member_of_a_multi_polygon_when_taking_the_centroid() {
+        let (code, out, _) = drive(&["-i", "MULTIPOLYGON (EMPTY, ((0 0, 4 0, 4 4, 0 0)))", "-c"]);
+        assert_eq!(code, 0);
+        assert_eq!(
+            out,
+            "{\"type\":\"Point\",\"coordinates\":[2.6666666666666665,1.3333333333333333]}\n"
+        );
+    }
+
+    #[test]
+    fn skips_an_empty_hole_when_taking_the_centroid() {
+        let (code, out, _) = drive(&[
+            "-i",
+            "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), EMPTY, (2 2, 4 2, 4 4, 2 4, 2 2))",
+            "-c",
+        ]);
+        assert_eq!(code, 0);
+        assert_eq!(
+            out,
+            "{\"type\":\"Point\",\"coordinates\":[5.083333333333333,5.083333333333333]}\n"
+        );
+    }
+
+    #[test]
     fn the_long_spelling_is_the_same_flag() {
         let (code, out, _) = drive(&["-i", TRIANGLE, "--centroid-first"]);
         assert_eq!(code, 0);

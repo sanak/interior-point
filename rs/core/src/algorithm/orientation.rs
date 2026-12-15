@@ -143,7 +143,7 @@ pub(crate) fn is_ccw_coordinates(ring: &[Coord<f64>]) -> bool {
 // Exact float comparisons mirror Java's `equals2D`; never substitute an epsilon.
 pub(crate) fn is_ccw_coordinate_sequence(ring: &[Coord<f64>]) -> bool {
     // # of points without closing endpoint
-    let n_pts = ring.len() - 1;
+    let n_pts = ring.len().saturating_sub(1);
     // return default value if ring is flat
     if n_pts < 3 {
         return false;

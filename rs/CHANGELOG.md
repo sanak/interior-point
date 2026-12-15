@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `centroid_first_interior_point` no longer panics on a polygon with an empty
+  ring, such as an empty hole or an empty MultiPolygon member; it skips the ring,
+  as JTS does. The `interior-point` CLI panicked on `-c` with input such as
+  `MULTIPOLYGON (EMPTY, ((0 0, 4 0, 4 4, 0 0)))`.
+
 ## [1.0.1] - 2026-12-12
 
 ### Changed
