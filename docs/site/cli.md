@@ -4,7 +4,7 @@ layout: doc
 
 # CLI
 
-Both packages ship an `interior-point` command that computes an interior point of each input
+All three packages ship an `interior-point` command that computes an interior point of each input
 geometry. It reads WKT or GeoJSON — as a literal, a file, or on stdin — and writes GeoJSON by
 default or one WKT geometry per line.
 
@@ -26,6 +26,15 @@ The Rust CLI sits behind a `cli` feature that is deliberately not in `default`, 
 crate as a library dependency pulls none of the command-line dependencies. The `--features cli`
 flag is what turns the binary on: `cargo install interior-point` on its own installs nothing.
 
+### Go
+
+```sh
+go install github.com/sanak/interior-point/go/cmd/interior-point@latest
+```
+
+The library package imports none of the CLI code, which lives under `cmd/` and `internal/cli`.
+That split is the Go stand-in for Rust's `cli` feature.
+
 ## Usage
 
 | Short | Long               | Argument       | Meaning                                                    |
@@ -39,8 +48,7 @@ flag is what turns the binary on: `cargo install interior-point` on its own inst
 | `-q`  | `--quiet`          | —              | Suppress the result; exit code only                        |
 | `-h`  | `--help`           | —              | Print this help                                            |
 
-The exact `--help` layout differs between the two CLIs: each language renders it with its own
-standard argument parser rather than a shared template.
+The Go CLI's `--help` is byte for byte the Rust CLI's; the TypeScript CLI renders its own.
 
 ```sh
 interior-point -i "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0))"
@@ -80,7 +88,7 @@ verify: record 2: off-geometry
 ```
 
 The count noun is always `records`, so a single-record run reads `verify: 1 records` and an empty
-one reads `verify: 0 records`. Both CLIs emit these lines byte for byte alike.
+one reads `verify: 0 records`. All three CLIs emit these lines byte for byte alike.
 
 `--quiet` suppresses the summary line and keeps the failure lines, so a verifying run under both
 flags is silent while a failing one still names the offending record:
@@ -139,11 +147,11 @@ own.
 
 **`total` is not how long the command took.** It is the sum of the phases, and those begin after
 the language runtime has started and end before the process exits, so process startup is outside
-what either CLI can see. On the same 6769-record file the Node command's startup is around 40 ms
-and the Rust command's around 4 ms, neither of which appears above. For the figure a user actually
+what either CLI can see. On the same 6769-record file the Node command's startup is around 40 ms,
+the Rust command's around 4 ms and the Go command's around 5 ms, none of which appears above. For the figure a user actually
 waits for, time the whole process from the shell.
 
-The two CLIs report the same phases in the same order with the same units, but the durations are
+The three CLIs report the same phases in the same order with the same units, but the durations are
 measurements and will not agree — this is the one part of the surface where byte-for-byte
 agreement is not a goal. They are not comparable between languages except as an ordering of costs
 within one run.
@@ -189,20 +197,30 @@ them, with `type` leading and the replaced `geometry` trailing. A Feature that a
 `properties` member goes out without one, and `"properties":null` and `"properties":{}` each go
 out as they came.
 
-The two implementations agree byte for byte on result output, with these divergences:
+The three implementations agree byte for byte on result output, with these divergences:
 
-- `--help` output and error messages differ, because each language uses its own standard
-  argument parser and its own WKT and JSON readers. Both reject the same input with exit code 1.
+- `--help` output and error messages differ: the Go CLI's help is the Rust CLI's, but the error
+  messages differ in all three, because each language uses its own WKT and JSON readers. All
+  three reject the same input with exit code 1, except where a bullet below says otherwise.
 - `EMPTY` in place of a ring or a member, as in `MULTIPOLYGON (EMPTY, ((0 0, 4 0, 4 4, 0 0)))`,
   is a parse error in TypeScript, whose WKT reader does not accept it there, and is read as an
-  empty part in Rust.
+  empty part in Rust and in Go.
 - Z coordinates: `{"type":"Point","coordinates":[1,2,3]}` gives `[1,2,3]` / `POINT Z (1 2 3)` in
-  TypeScript and `[1,2]` / `POINT (1 2)` in Rust, because `geo_types::Coord` is
+  TypeScript and `[1,2]` / `POINT (1 2)` in Rust and in Go, because `geo_types::Coord` and `orb.Point` are
   two-dimensional.
-- At extreme magnitudes the WKT number format differs: Rust never uses exponent notation, so
+- At extreme magnitudes the WKT number format differs: Rust and Go never use exponent notation, so
   `POINT (1e30 2e-8)` comes back as `POINT (1000000000000000000000000000000 0.00000002)` where
-  TypeScript gives `POINT (1e+30 2e-8)`. Rust's form matches JTS's own `WKTWriter`. No real
+  TypeScript gives `POINT (1e+30 2e-8)`. Their form matches JTS's own `WKTWriter`. No real
   geographic coordinate reaches this range.
+- A WKT coordinate exactly halfway between two shortest 17-digit forms is rounded differently:
+  `{"type":"Point","coordinates":[1186772172624852.2,0]}` with `-f wkt` gives
+  `POINT (1186772172624852.3 0)` in Rust and `POINT (1186772172624852.2 0)` in Go and in
+  TypeScript. Rust's formatter rounds the tie up, Go's to even. GeoJSON output agrees.
+- A dimension tag glued to the keyword, as in `POINTZ (1 2 3)`, is read by Rust and by TypeScript
+  and rejected by Go with exit 1. `POINT Z (1 2 3)` is read by all three.
+- A GeoJSON Point carrying a `geometries` member, as in
+  `{"type":"Point","coordinates":[1,2],"geometries":[]}`, is read by Go and TypeScript and
+  rejected by Rust with exit 1.
 
 ## Exit codes
 
