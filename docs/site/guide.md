@@ -45,9 +45,12 @@ interior-point = "1.0"
 geo-types = "0.7"
 ```
 
-:::
+```text [Go]
+// go.mod
+require github.com/sanak/interior-point/go v1.0.2
+```
 
-`go get` records the exact version it resolved in `go.mod`, so the Go module needs no separate pin.
+:::
 
 ## Usage
 
