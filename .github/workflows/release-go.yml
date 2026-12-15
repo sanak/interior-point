@@ -1,0 +1,98 @@
+name: Release Go module
+
+on:
+  push:
+    tags:
+      - "go/v*"
+
+jobs:
+  test:
+    uses: ./.github/workflows/test-go.yml
+
+  # One job, not a matrix as in release-rs.yml: Go cross-compiles without cgo,
+  # so a single runner builds all five targets.
+  release:
+    name: Build the CLI and create the GitHub Release
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "stable"
+          cache-dependency-path: go/go.sum
+      # Go has no manifest version to compare the tag with: the tag is the version.
+      - name: Read the version from the tag
+        id: version
+        run: |
+          VERSION="${GITHUB_REF_NAME#go/v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          case "$VERSION" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
+      # The changelog section is the only version check the Go series has, so it
+      # runs before anything is built or fetched.
+      - name: Fail early if the changelog has no section for this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/changelog-section.mjs go/CHANGELOG.md "$VERSION" > /dev/null
+      # The `LICENSE` files come from the repository root; `go/`'s two are copies
+      # of them, so either source ships the same bytes.
+      - name: Build and archive the CLI
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir assets
+          for TARGET in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+            GOOS="${TARGET%/*}"
+            GOARCH="${TARGET#*/}"
+            NAME="interior-point-$VERSION-$GOOS-$GOARCH"
+            BIN=interior-point
+            if [ "$GOOS" = windows ]; then BIN=interior-point.exe; fi
+            mkdir "$NAME"
+            (cd go && CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" go build -trimpath -o "../$NAME/$BIN" ./cmd/interior-point)
+            cp go/README.md LICENSE LICENSE_EDLv1.txt "$NAME/"
+            if [ "$GOOS" = windows ]; then
+              zip -qr "assets/$NAME.zip" "$NAME"
+            else
+              tar czf "assets/$NAME.tar.gz" "$NAME"
+            fi
+          done
+      # The glob names the five archives and cannot match the file being written,
+      # so the order of expansion and redirection does not matter here.
+      - name: Write the checksums
+        working-directory: assets
+        run: sha256sum interior-point-* > SHA256SUMS
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: assets/interior-point-*
+      # The Go series has no registry to publish to: the module proxy fetches a
+      # version from the tag on first request, and pkg.go.dev lists what the proxy
+      # has. Asking for it here is the registry step, and it comes before the
+      # Release as in the other two series. Once fetched, the version is served
+      # forever. It runs from the repository root, outside the module, so the
+      # query cannot be resolved against the local `go/go.mod`.
+      - name: Ask the module proxy for this version
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod go list -m "github.com/sanak/interior-point/go@v$VERSION"
+      - name: Read the release notes out of the changelog
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: node scripts/changelog-section.mjs go/CHANGELOG.md "$VERSION" > "$RUNNER_TEMP/notes.md"
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/notes.md
+          files: |
+            assets/interior-point-*
+            assets/SHA256SUMS
+          prerelease: ${{ steps.version.outputs.prerelease == 'true' }}
+          fail_on_unmatched_files: true
