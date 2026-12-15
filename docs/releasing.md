@@ -92,11 +92,13 @@ manifest version alone (from the tag, for Go):
 
 - npm publishes under the `next` dist-tag, leaving `latest` alone.
 - crates.io needs no flag — a pre-release is excluded from ordinary version resolution already.
-- Go needs none either — its own resolution skips a pre-release for `@latest`.
+- Go needs none either — `@latest` prefers the newest release over any pre-release, and returns a
+  pre-release only when no release exists.
 - The GitHub Release is marked as a pre-release.
 
 There is no promotion step. To turn `1.0.0-rc.1` into `1.0.0`, bump the manifest, move the changelog
-heading, and push a new tag. Re-tagging an existing published version is not possible, and npm's
+heading, and push a new tag. Go has no manifest version, so there it is the changelog heading and
+the tag alone. Re-tagging an existing published version is not possible, and npm's
 dist-tag command does not work under OIDC.
 
 ## When something fails

@@ -148,8 +148,8 @@ own.
 **`total` is not how long the command took.** It is the sum of the phases, and those begin after
 the language runtime has started and end before the process exits, so process startup is outside
 what either CLI can see. On the same 6769-record file the Node command's startup is around 40 ms,
-the Rust command's around 4 ms and the Go command's around 5 ms, none of which appears above. For the figure a user actually
-waits for, time the whole process from the shell.
+the Rust command's around 4 ms and the Go command's around 5 ms, none of which appears above. For
+the figure a user actually waits for, time the whole process from the shell.
 
 The three CLIs report the same phases in the same order with the same units, but the durations are
 measurements and will not agree — this is the one part of the surface where byte-for-byte
