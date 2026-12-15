@@ -1,6 +1,6 @@
 # Interior Point CLI Benchmark
 
-Three command-line interior-point implementations — this port's npm package, this port's crate, and
+Four command-line interior-point implementations — this port's npm package, crate and Go module, and
 JTS's own `jtsop` — timed over one GeoJSON file of PLATEAU building footprints.
 
 The [browser benchmark](../benchmark/) next door measures nine libraries from a GeoJSON geometry in
@@ -13,9 +13,10 @@ whole command, from shell to written output, which is what a person actually wai
 | ------------------------ | --------------------------------------------------------------------- |
 | `interior-point` (npm)   | `interior-point -i <in> -o <out>`                                     |
 | `interior-point` (crate) | `interior-point -i <in> -o <out>`                                     |
+| `interior-point` (Go)    | `interior-point -i <in> -o <out>`                                     |
 | JTS `jtsop`              | `jtsop -a <in> -eacha -f geojson -o <out> Construction.interiorPoint` |
 
-All three read the same GeoJSON FeatureCollection and write one point per feature. `-eacha` is what
+All four read the same GeoJSON FeatureCollection and write one point per feature. `-eacha` is what
 makes `jtsop` do that: JTS's `GeoJsonReader` turns a FeatureCollection into a GeometryCollection, and
 `-eacha` runs the operation once per element.
 
@@ -29,11 +30,11 @@ Each tool is timed three ways, and the columns are the differences between them:
 | `Write`          | `Full` minus the `-q` run                 | serialising and writing the result           |
 | `Self-timed`     | each tool's own timing flag               | the operation alone, by the tool's own clock |
 
-The `-q` subtraction only holds because all three skip serialisation entirely under the flag rather
+The `-q` subtraction only holds because all four skip serialisation entirely under the flag rather
 than serialising and discarding, which was checked in each one's source.
 
-`Self-timed` is the one figure the three measure identically, each with its own stopwatch around the
-operation and nothing else: `jtsop -time` reports it directly, and both CLIs report it as the
+`Self-timed` is the one figure the four measure identically, each with its own stopwatch around the
+operation and nothing else: `jtsop -time` reports it directly, and this port's three CLIs report it as the
 `compute` phase of `--time`. Subtracting it from `Read + compute` leaves parsing.
 
 Before timing anything the runner runs each tool once and counts the points it produced, so a tool
@@ -48,14 +49,17 @@ pnpm build:js                                                    # from the repo
 # 2. the crate CLI
 cargo build --release -p interior-point --features cli           # from rs/
 
-# 3. jtsop, from a JTS checkout (needs Maven)
+# 3. the Go CLI
+go build ./cmd/interior-point                                    # from go/
+
+# 4. jtsop, from a JTS checkout (needs Maven)
 mvn -pl modules/app -am package -DskipTests                      # writes modules/app/target/JTSTestBuilder.jar
 ```
 
 The input is `../data/plateau-hiroshima-bldg-no-attributes.geojson`, committed alongside the browser
 benchmark's own dataset — see [`../data/README.md`](../data/README.md). It carries no attributes because
-`jtsop` discards properties on the way through, so keeping them would charge the two commands that do
-preserve them for work the third never does.
+`jtsop` discards properties on the way through, so keeping them would charge the three commands that do
+preserve them for work the fourth never does.
 
 ## Running
 
@@ -63,8 +67,8 @@ preserve them for work the third never does.
 node run.mjs --jts-jar=/path/to/JTSTestBuilder.jar
 ```
 
-`JTS_JAR` works in place of `--jts-jar`. Without either, the run leaves `jtsop` out and compares the
-two CLIs alone, so no JDK or JTS checkout is needed to use this. `--runs=N` and `--warmup=N` set the
+`JTS_JAR` works in place of `--jts-jar`. Without either, the run leaves `jtsop` out and compares this
+port's three CLIs alone, so no JDK or JTS checkout is needed to use this. `--runs=N` and `--warmup=N` set the
 sample counts, `--input=<file>` points at a different GeoJSON.
 
 ## Results
