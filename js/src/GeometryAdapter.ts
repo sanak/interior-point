@@ -110,14 +110,15 @@ export function isGeometryEmpty(geometry: Geometry): boolean {
   switch (geometry.type) {
     case "Point":
       return geometry.coordinates.length === 0;
-    case "MultiPoint":
     case "LineString":
       return geometry.coordinates.length === 0;
+    case "MultiPoint":
     case "MultiLineString":
+      return geometry.coordinates.every((member) => member.length === 0);
     case "Polygon":
-      return geometry.coordinates.length === 0;
+      return geometry.coordinates.length === 0 || geometry.coordinates[0].length === 0;
     case "MultiPolygon":
-      return geometry.coordinates.length === 0;
+      return geometry.coordinates.every((rings) => rings.length === 0 || rings[0].length === 0);
     case "GeometryCollection":
       return geometry.geometries.length === 0 || geometry.geometries.every(isGeometryEmpty);
   }

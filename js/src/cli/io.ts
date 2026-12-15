@@ -102,8 +102,7 @@ function parseGeoJson(text: string): Input {
  * Rejects what the Rust CLI's readers reject, and reshapes polygons the way
  * geo-types' `Polygon::new` does: an open ring is closed, and a polygon whose
  * shell is empty is empty. Empty holes and empty members, which geo-types keeps
- * and the computation skips, are dropped here, because the TypeScript library
- * throws on them.
+ * and the computation skips, are dropped here.
  */
 function checkGeometry(value: unknown, isOrdinate: (n: number) => boolean): Geometry {
   const type = typeMember(value);

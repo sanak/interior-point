@@ -90,7 +90,7 @@ export class InteriorPointArea {
       // GeoJSON's MultiPolygon is not a GeometryCollection, so it is expanded here.
       case "MultiPolygon":
         for (const coordinates of geom.coordinates) {
-          this.processPolygon({ type: "Polygon", coordinates });
+          this.process({ type: "Polygon", coordinates });
         }
         break;
       case "GeometryCollection":

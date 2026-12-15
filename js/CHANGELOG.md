@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `interiorPoint` and `centroidFirstInteriorPoint` skip an empty MultiPolygon
+  member and return `null` for a polygon whose shell is empty, as JTS does. Either
+  could throw a `TypeError` instead, for input such as
+  `{"type":"Polygon","coordinates":[[]]}`.
+
 ## [1.0.1] - 2026-12-12
 
 ### Changed

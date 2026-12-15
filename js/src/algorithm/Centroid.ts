@@ -75,13 +75,13 @@ export class Centroid {
         break;
       // GeoJSON's Multi* types are not GeometryCollections as in JTS, so expand them here.
       case "MultiPoint":
-        for (const c of geom.coordinates) this.addPoint(c);
+        for (const c of geom.coordinates) this.addGeometry({ type: "Point", coordinates: c });
         break;
       case "MultiLineString":
         for (const c of geom.coordinates) this.addLineSegments(c);
         break;
       case "MultiPolygon":
-        for (const rings of geom.coordinates) this.addPolygon({ type: "Polygon", coordinates: rings });
+        for (const rings of geom.coordinates) this.addGeometry({ type: "Polygon", coordinates: rings });
         break;
       case "GeometryCollection":
         for (const g of geom.geometries) this.addGeometry(g);

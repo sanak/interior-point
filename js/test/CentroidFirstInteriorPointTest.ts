@@ -5,8 +5,9 @@
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Geometry } from "geojson";
+import type { Geometry, Polygon } from "geojson";
 import { centroidFirstInteriorPoint } from "../src/CentroidFirstInteriorPoint.ts";
+import type { Coordinate } from "../src/GeometryAdapter.ts";
 import { getCentroid } from "../src/algorithm/Centroid.ts";
 import { interiorPoint } from "../src/algorithm/InteriorPoint.ts";
 import { locate } from "../src/algorithm/locate/SimplePointInAreaLocator.ts";
@@ -351,38 +352,75 @@ describe("centroidFirstInteriorPoint - the centroid is rejected", () => {
   });
 });
 
-describe("centroidFirstInteriorPoint - robustness", () => {
-  const throwing: [string, Geometry][] = [
-    ["Polygon with one empty ring", { type: "Polygon", coordinates: [[]] }],
-    ["MultiPolygon with one empty member", { type: "MultiPolygon", coordinates: [[]] }],
-    ["MultiPolygon with one empty ring", { type: "MultiPolygon", coordinates: [[[]]] }],
+describe("centroidFirstInteriorPoint - empty members and rings", () => {
+  const SMALL_HOLE: Coordinate[] = [
+    [2, 2],
+    [4, 2],
+    [4, 4],
+    [2, 4],
+    [2, 2],
+  ];
+  const SQUARE_SHELL = (SQUARE as Polygon).coordinates[0];
+  // Expected values are JTS's for the WKT in each label.
+  const cases: [string, Geometry, Coordinate | null, Coordinate | null][] = [
+    ["POLYGON EMPTY as Polygon [[]]", { type: "Polygon", coordinates: [[]] }, null, null],
+    ["MULTIPOLYGON (EMPTY) as [[]]", { type: "MultiPolygon", coordinates: [[]] }, null, null],
+    ["MULTIPOLYGON (EMPTY) as [[[]]]", { type: "MultiPolygon", coordinates: [[[]]] }, null, null],
     [
-      "Polygon whose first ring is empty",
-      {
-        type: "Polygon",
-        coordinates: [
-          [],
-          [
-            [0, 0],
-            [4, 0],
-            [4, 4],
-            [0, 4],
-            [0, 0],
-          ],
-        ],
-      },
+      "MULTIPOLYGON (EMPTY, square) as [[], square]",
+      { type: "MultiPolygon", coordinates: [[], [SQUARE_SHELL]] },
+      [5, 5],
+      [5, 5],
     ],
     [
-      "GeometryCollection holding a Polygon with one empty ring",
+      "MULTIPOLYGON (EMPTY, square) as [[[]], square]",
+      { type: "MultiPolygon", coordinates: [[[]], [SQUARE_SHELL]] },
+      [5, 5],
+      [5, 5],
+    ],
+    [
+      "POLYGON (square, EMPTY, hole)",
+      { type: "Polygon", coordinates: [SQUARE_SHELL, [], SMALL_HOLE] },
+      [5, 7],
+      [5.083333333333333, 5.083333333333333],
+    ],
+    [
+      "GEOMETRYCOLLECTION (POLYGON EMPTY, LINESTRING (0 0, 10 10))",
       { type: "GeometryCollection", geometries: [{ type: "Polygon", coordinates: [[]] }, LINE] },
+      [0, 0],
+      [0, 0],
+    ],
+    [
+      "MULTIPOINT (EMPTY, (1 1))",
+      {
+        type: "MultiPoint",
+        coordinates: [[], [1, 1]],
+      },
+      [1, 1],
+      [1, 1],
     ],
   ];
-  for (const [label, geometry] of throwing) {
-    it(`throws for ${label}, exactly as interiorPoint does`, () => {
-      assert.throws(() => interiorPoint(geometry));
-      assert.throws(() => centroidFirstInteriorPoint(geometry));
+  for (const [label, geometry, ip, cf] of cases) {
+    it(`skips the empty parts of ${label}, as JTS does`, () => {
+      assert.deepEqual(interiorPoint(geometry), ip);
+      assert.deepEqual(centroidFirstInteriorPoint(geometry), cf);
     });
   }
+  // JTS cannot build this polygon; Rust and Go treat a polygon with an empty shell as empty.
+  it("returns null for a polygon whose shell is empty but whose hole is not", () => {
+    const geometry: Geometry = { type: "Polygon", coordinates: [[], SMALL_HOLE] };
+    assert.equal(interiorPoint(geometry), null);
+    assert.equal(centroidFirstInteriorPoint(geometry), null);
+  });
+  it("skips an empty point when taking the centroid of a MultiPoint", () => {
+    assert.deepEqual(
+      getCentroid({
+        type: "MultiPoint",
+        coordinates: [[], [1, 1]],
+      }),
+      [1, 1],
+    );
+  });
 });
 
 describe("centroidFirstInteriorPoint - NaN ordinates", () => {

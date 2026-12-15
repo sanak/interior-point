@@ -101,6 +101,24 @@ describe("geometryAdapter", () => {
     );
   });
 
+  it("treats a polygon with an empty shell, and a collection of empty members, as empty", () => {
+    const square = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 0],
+    ];
+    assert.equal(isGeometryEmpty({ type: "Polygon", coordinates: [[]] }), true);
+    assert.equal(isGeometryEmpty({ type: "Polygon", coordinates: [[], square] }), true);
+    assert.equal(isGeometryEmpty({ type: "Polygon", coordinates: [square, []] }), false);
+    assert.equal(isGeometryEmpty({ type: "MultiPolygon", coordinates: [[]] }), true);
+    assert.equal(isGeometryEmpty({ type: "MultiPolygon", coordinates: [[[]], []] }), true);
+    assert.equal(isGeometryEmpty({ type: "MultiPolygon", coordinates: [[[]], [square]] }), false);
+    assert.equal(isGeometryEmpty({ type: "MultiLineString", coordinates: [[], []] }), true);
+    assert.equal(isGeometryEmpty({ type: "MultiPoint", coordinates: [[], []] }), true);
+    assert.equal(isGeometryEmpty({ type: "MultiPoint", coordinates: [[], [1, 1]] }), false);
+  });
+
   it("computes a ring envelope in one pass", () => {
     assert.deepEqual(
       envelopeInternal([
