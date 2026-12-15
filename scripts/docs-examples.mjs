@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -7,17 +7,20 @@ import { pathToFileURL } from "node:url";
 import { REPO_ROOT } from "./jts-pin.mjs";
 
 /**
- * Compiles and runs the TypeScript and Rust examples in this repository's Markdown, and
+ * Compiles and runs the TypeScript, Rust and Go examples in this repository's Markdown, and
  * checks every `// =>` against what the code actually produces.
  *
  * The whole thing rests on one property of the examples as written: what follows `// =>`
  * is already a valid expression in the language of the block it annotates. `[1, 5]` is a
- * TypeScript expression; `Some(Coord { x: 1.0, y: 5.0 })` is a Rust one. So an example
+ * TypeScript expression; `Some(Coord { x: 1.0, y: 5.0 })` is a Rust one; `orb.Point{1, 5}, true`
+ * is a Go expression list, the one place a top-level comma is allowed, because a Go function
+ * returns a result list rather than a tuple value. So an example
  * needs no separate expected-value file — the comment is the assertion, and the
  * translation to one is mechanical.
  *
- * The two languages are not checked to the same depth. Rust examples become a real crate
- * and go through `cargo`, so a mistyped call fails to build. TypeScript examples run under
+ * The languages are not checked to the same depth. Rust examples become a real crate
+ * and go through `cargo`, and Go examples a real module that `go run` compiles, so a mistyped
+ * call fails to build in both. TypeScript examples run under
  * tsx, which erases types without checking them — deliberately, because the examples pass
  * bare object literals where a `Geometry` is expected and annotating every one of them to
  * satisfy `tsc` would make the documentation worse to read. The TypeScript half therefore
@@ -52,6 +55,7 @@ const LANGUAGES = new Map([
   ["ts", "typescript"],
   ["rust", "rust"],
   ["rs", "rust"],
+  ["go", "go"],
 ]);
 
 /** The crates an example may `use`. Anything else is a typo or an unstated dependency. */
@@ -59,6 +63,18 @@ const ALLOWED_RUST_CRATES = new Set(["geo_types", "interior_point"]);
 
 /** The one module an example may import from. The generated program rewrites it to `js/src`. */
 const TS_PACKAGE = "interior-point";
+
+/**
+ * The packages a Go example may import, with the name each is used by when no alias is given
+ * and the expression that marks it used. The generated program needs the marker because an
+ * example may import a package only to name it in a `// =>`, and Go rejects an unused import.
+ */
+const GO_PACKAGES = new Map([
+  ["github.com/paulmach/orb", { name: "orb", marker: (name) => `${name}.Point{}` }],
+  ["github.com/sanak/interior-point/go", { name: "interiorpoint", marker: (name) => `${name}.InteriorPoint` }],
+  ["math", { name: "math", marker: (name) => `${name}.NaN` }],
+]);
+const GO_LIBRARY = "github.com/sanak/interior-point/go";
 
 class DocsExampleError extends Error {}
 
@@ -156,7 +172,7 @@ function expectationOf(comment) {
  * edge` has one at the top level, where neither language accepts it. Explanations belong
  * in the prose around the block or in an ordinary comment on its own line.
  */
-function checkExpectation(value, location) {
+function checkExpectation(value, location, language) {
   if (value === "") fail(location, "`// =>` carries no value");
   let depth = 0;
   let inString = false;
@@ -170,7 +186,7 @@ function checkExpectation(value, location) {
     if (ch === '"') inString = true;
     else if (ch === "(" || ch === "[" || ch === "{") depth += 1;
     else if (ch === ")" || ch === "]" || ch === "}") depth -= 1;
-    else if (ch === "," && depth === 0)
+    else if (ch === "," && depth === 0 && language !== "go")
       fail(location, `\`// =>\` holds one value and nothing else, but this one has a comma outside brackets: ${value}`);
     if (depth < 0) fail(location, `unbalanced brackets in \`// =>\`: ${value}`);
   }
@@ -183,8 +199,12 @@ function checkExpectation(value, location) {
  * attaches the `// =>` that annotates it. Both placements bind to the same statement: at
  * the end of the line that completes it, or alone on the line after. The second is what a
  * multi-line call needs, since its closing `});` is a poor place to hang a value.
+ *
+ * Go has no `;` to look for. A statement ends at the end of the first line after which bracket
+ * depth is 0, which is what Go's own semicolon insertion gives on gofmt-formatted code.
  */
 export function splitStatements(block, path) {
+  const language = block.language;
   const statements = [];
   let buffer = [];
   let depth = 0;
@@ -203,7 +223,7 @@ export function splitStatements(block, path) {
       const previous = statements[statements.length - 1];
       if (!previous) fail(location, "`// =>` has no statement before it");
       if (previous.expect !== null) fail(location, "the statement before this `// =>` already has one");
-      previous.expect = checkExpectation(expectation, location);
+      previous.expect = checkExpectation(expectation, location, language);
       continue;
     }
 
@@ -212,20 +232,25 @@ export function splitStatements(block, path) {
     depth += depthDelta(code);
     if (expectation !== null) trailing = { value: expectation, location };
 
-    if (depth !== 0 || !code.trimEnd().endsWith(";")) {
+    if (depth !== 0 || (language !== "go" && !code.trimEnd().endsWith(";"))) {
       if (trailing) fail(trailing.location, "`// =>` interrupts an unfinished statement");
       continue;
     }
     statements.push({
       text: buffer.join("\n"),
       line: openedAt,
-      expect: trailing === null ? null : checkExpectation(trailing.value, trailing.location),
+      expect: trailing === null ? null : checkExpectation(trailing.value, trailing.location, language),
     });
     buffer = [];
     trailing = null;
   }
 
-  if (buffer.length > 0) fail(`${path}:${openedAt}`, "statement is never terminated by `;`");
+  if (buffer.length > 0) {
+    fail(
+      `${path}:${openedAt}`,
+      language === "go" ? "statement is never closed" : "statement is never terminated by `;`",
+    );
+  }
   return statements;
 }
 
@@ -235,6 +260,8 @@ export function splitStatements(block, path) {
 
 const TS_BINDING_RE = /^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=/;
 const RUST_BINDING_RE = /^let\s+(?:mut\s+)?([A-Za-z_][\w]*)\s*(?::[^=]+)?=/;
+const GO_BINDING_RE = /^(?:([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*:=|var\s+([A-Za-z_]\w*)\s*=)/;
+const GO_IMPORT_SPEC_RE = /^(?:([A-Za-z_]\w*)\s+)?"([^"]+)"$/;
 const TS_IMPORT_RE = /^import\s*\{([^}]*)\}\s*from\s*"([^"]+)";$/;
 const RUST_USE_GROUP_RE = /^use\s+([A-Za-z_][\w:]*?)::\{([^}]*)\};$/;
 const RUST_USE_SINGLE_RE = /^use\s+([A-Za-z_][\w]*)((?:::[A-Za-z_][\w]*)+);$/;
@@ -277,12 +304,48 @@ function parseRustUse(text, location) {
 }
 
 /**
+ * The packages an `import` brings in, as `{ path, alias }`: `import "p"`, `import a "p"` or a
+ * parenthesised group of those, one per line. Each path is checked against `GO_PACKAGES`.
+ */
+function parseGoImport(text, location) {
+  const rest = text.replace(/^import\s*/, "");
+  const group = /^\(([^]*)\)$/.exec(rest);
+  const specs = group ? group[1].split("\n") : [rest];
+  const found = [];
+  for (const spec of specs.map((line) => line.trim()).filter(Boolean)) {
+    const match = GO_IMPORT_SPEC_RE.exec(spec);
+    if (!match) fail(location, `unsupported import form: ${spec}`);
+    if (!GO_PACKAGES.has(match[2])) fail(location, `examples may not import "${match[2]}"`);
+    found.push({ path: match[2], alias: match[1] ?? null });
+  }
+  return found;
+}
+
+/** A Go statement: a binding is kept, every name marked used, and checked by name. */
+function emitGoStatement(statement, path) {
+  const location = `${path}:${statement.line}`;
+  const text = statement.text.trim();
+  const at = JSON.stringify(location);
+  const binding = GO_BINDING_RE.exec(text);
+  if (binding) {
+    const names = (binding[1] ?? binding[2]).split(",").map((name) => name.trim());
+    const lines = [text, ...names.filter((name) => name !== "_").map((name) => `_ = ${name}`)];
+    if (statement.expect === null) return lines;
+    if (names.includes("_")) fail(location, "a `// =>` cannot check a binding that discards a value with `_`");
+    return [...lines, `check(${at}, results(${names.join(", ")}), results(${statement.expect}))`];
+  }
+  if (statement.expect === null) return [text];
+  return [`check(${at}, results(${text}), results(${statement.expect}))`];
+}
+
+/**
  * Turns one statement into the lines the generated program runs. A binding is kept and
  * asserted on by name, because later blocks in the same file go on using it; anything
  * else with an expectation becomes the assertion itself, `console.log` included — the
  * examples print to show a value, and the generated program checks it instead.
  */
 function emitStatement(statement, language, path) {
+  if (language === "go") return emitGoStatement(statement, path);
   const location = `${path}:${statement.line}`;
   const text = statement.text.trim();
   const assertEq =
@@ -313,6 +376,7 @@ function emitStatement(statement, language, path) {
  */
 export function buildProgram({ path, language, blocks, srcUrl }) {
   const imports = new Set();
+  const goImports = new Map();
   const body = [];
   let assertions = 0;
 
@@ -323,6 +387,10 @@ export function buildProgram({ path, language, blocks, srcUrl }) {
       if (isImport) {
         const location = `${path}:${statement.line}`;
         if (statement.expect !== null) fail(location, "an import cannot carry a `// =>`");
+        if (language === "go") {
+          for (const spec of parseGoImport(text, location)) goImports.set(`${spec.alias ?? ""} ${spec.path}`, spec);
+          continue;
+        }
         const names = language === "rust" ? parseRustUse(text, location) : parseTsImport(text, location);
         for (const name of names) imports.add(name);
         continue;
@@ -333,7 +401,11 @@ export function buildProgram({ path, language, blocks, srcUrl }) {
   }
 
   const source =
-    language === "rust" ? renderRust(imports, body) : renderTypeScript(imports, body, srcUrl, path, blocks);
+    language === "rust"
+      ? renderRust(imports, body)
+      : language === "go"
+        ? renderGo([...goImports.values()], body, path, blocks)
+        : renderTypeScript(imports, body, srcUrl, path, blocks);
   return { path, language, blocks: blocks.length, assertions, source };
 }
 
@@ -348,6 +420,42 @@ function renderRust(imports, body) {
     "",
     "fn main() {",
     ...body.map((line) => line.replace(/^/gm, "    ")),
+    "}",
+    "",
+  ].join("\n");
+}
+
+function renderGo(imports, body, path, blocks) {
+  if (!imports.some((spec) => spec.path === GO_LIBRARY) && blocks.length > 0) {
+    fail(path, `no \`import\` of "${GO_LIBRARY}" — the generated program would test nothing`);
+  }
+  const specs = [...imports, ...["fmt", "os", "reflect"].map((name) => ({ path: name, alias: null }))];
+  specs.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+  return [
+    "// Generated by scripts/docs-examples.mjs. Edit the Markdown, not this file.",
+    "package main",
+    "",
+    "import (",
+    ...specs.map((spec) => `\t${spec.alias === null ? "" : `${spec.alias} `}${JSON.stringify(spec.path)}`),
+    ")",
+    "",
+    // An import the examples make only to name it in a `// =>` still counts as used.
+    ...imports.map((spec) => {
+      const known = GO_PACKAGES.get(spec.path);
+      return `var _ = ${known.marker(spec.alias ?? known.name)}`;
+    }),
+    "",
+    "func results(v ...any) []any { return v }",
+    "",
+    "func check(at string, got, want []any) {",
+    "\tif !reflect.DeepEqual(got, want) {",
+    '\t\tfmt.Fprintf(os.Stderr, "%s: got %v, want %v\\n", at, got, want)',
+    "\t\tos.Exit(1)",
+    "\t}",
+    "}",
+    "",
+    "func main() {",
+    ...body.map((line) => line.replace(/^/gm, "\t")),
     "}",
     "",
   ].join("\n");
@@ -389,7 +497,7 @@ export function collectPrograms(root = REPO_ROOT) {
     if (EXEMPT_DIRS.some((dir) => path.startsWith(dir))) continue;
     if (EXEMPT_FILES.has(path)) continue;
     const blocks = extractBlocks(readFileSync(join(root, path), "utf8"));
-    for (const language of ["typescript", "rust"]) {
+    for (const language of ["typescript", "rust", "go"]) {
       const matching = blocks.filter((block) => block.language === language);
       if (matching.length === 0) continue;
       programs.push(buildProgram({ path, language, blocks: matching, srcUrl }));
@@ -486,6 +594,58 @@ function runRust(programs, root, io) {
   return failures;
 }
 
+/**
+ * Runs the Go programs as packages of a throwaway module that `replace`s the library with
+ * `go/`. The module is given `go/go.mod`'s `go` line and `require`s, and `go/go.sum`, so the
+ * dependencies resolve exactly as they do for the library and nothing new is fetched.
+ */
+function runGo(programs, root, io) {
+  const dir = mkdtempSync(join(tmpdir(), "docs-examples-go-"));
+  try {
+    const goMod = readFileSync(join(root, "go", "go.mod"), "utf8").split("\n");
+    const goLine = goMod.find((line) => /^go\s/.test(line));
+    const requires = [];
+    let inBlock = false;
+    for (const line of goMod) {
+      if (inBlock) {
+        requires.push(line);
+        if (line.trim() === ")") inBlock = false;
+      } else if (/^require\s/.test(line)) {
+        requires.push(line);
+        inBlock = /^require\s*\(\s*$/.test(line);
+      }
+    }
+    writeFileSync(
+      join(dir, "go.mod"),
+      [
+        "module docsexamples",
+        "",
+        goLine,
+        "",
+        ...requires,
+        "",
+        `require ${GO_LIBRARY} v0.0.0`,
+        `replace ${GO_LIBRARY} => ${join(root, "go")}`,
+        "",
+      ].join("\n"),
+    );
+    copyFileSync(join(root, "go", "go.sum"), join(dir, "go.sum"));
+
+    let failures = 0;
+    for (const program of programs) {
+      const slug = programSlug(program);
+      mkdirSync(join(dir, slug));
+      const file = join(dir, slug, "main.go");
+      writeFileSync(file, program.source);
+      const result = spawnSync("go", ["run", `./${slug}`], { cwd: dir, encoding: "utf8" });
+      failures += report(program, result, io, file);
+    }
+    return failures;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 function report(program, result, io, generated) {
   const label = `${program.path} [${program.language}]`;
   const counts = `${program.blocks} block${program.blocks === 1 ? "" : "s"}, ${program.assertions} assertion${
@@ -514,8 +674,10 @@ export function parseArgs(argv) {
   for (const arg of argv) {
     const match = /^--only=(.+)$/.exec(arg);
     if (!match) throw new DocsExampleError(`unknown argument: ${arg}`);
-    if (match[1] !== "ts" && match[1] !== "rust") throw new DocsExampleError(`--only takes \`ts\` or \`rust\``);
-    options.only = match[1] === "ts" ? "typescript" : "rust";
+    if (!["ts", "rust", "go"].includes(match[1])) {
+      throw new DocsExampleError("`--only` takes `ts`, `rust` or `go`");
+    }
+    options.only = match[1] === "ts" ? "typescript" : match[1];
   }
   return options;
 }
@@ -533,8 +695,10 @@ export function main(io = {}, argv = process.argv.slice(2), root = REPO_ROOT) {
     let failures = 0;
     const typescript = programs.filter((p) => p.language === "typescript");
     const rust = programs.filter((p) => p.language === "rust");
+    const go = programs.filter((p) => p.language === "go");
     if (typescript.length > 0) failures += runTypeScript(typescript, root, { out, err });
     if (rust.length > 0) failures += runRust(rust, root, { out, err });
+    if (go.length > 0) failures += runGo(go, root, { out, err });
     const total = programs.reduce((sum, p) => sum + p.assertions, 0);
     out(`${programs.length} program${programs.length === 1 ? "" : "s"}, ${total} assertions, ${failures} failing`);
     return failures === 0 ? 0 : 1;

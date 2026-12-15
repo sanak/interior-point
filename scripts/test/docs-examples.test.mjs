@@ -88,6 +88,17 @@ describe("extractBlocks", () => {
   });
 });
 
+describe("extractBlocks, Go", () => {
+  it("keeps a go fence, with or without a code-group tab title", () => {
+    const blocks = extractBlocks(["```go", "a := 1", "```", "```go [Go]", "b := 2", "```"].join("\n"));
+    assert.deepEqual(
+      blocks.map((b) => b.language),
+      ["go", "go"],
+    );
+    assert.deepEqual(blocks[1].lines, [{ text: "b := 2", line: 5 }]);
+  });
+});
+
 describe("splitComment", () => {
   it("splits at the first `//`", () => {
     assert.deepEqual(splitComment("a; // => 1"), { code: "a; ", comment: " => 1" });
@@ -224,6 +235,96 @@ describe("the `// =>` convention", () => {
   });
 });
 
+describe("splitStatements, Go", () => {
+  it("ends a statement at the first line where bracket depth returns to 0, with no `;`", () => {
+    const found = statements("go", ["a := 1", "b := f(", "\t2,", ")"].join("\n"));
+    assert.equal(found.length, 2);
+    assert.equal(found[1].line, 2);
+    assert.equal(found[1].text, ["b := f(", "\t2,", ")"].join("\n"));
+  });
+
+  it("allows a comma outside brackets in an expectation, as a Go result list", () => {
+    const found = statements("go", "x := f() // => orb.Point{1, 5}, true");
+    assert.equal(found[0].expect, "orb.Point{1, 5}, true");
+  });
+
+  it("binds a `// =>` on the line after a multi-line call", () => {
+    const found = statements("go", ["x := f(", "\t2,", ")", "// => orb.Point{1, 5}, true"].join("\n"));
+    assert.equal(found.length, 1);
+    assert.equal(found[0].expect, "orb.Point{1, 5}, true");
+  });
+
+  it("still rejects an empty or unbalanced expectation", () => {
+    assert.match(
+      reason(() => statements("go", "f() // =>")),
+      /carries no value/,
+    );
+    assert.match(
+      reason(() => statements("go", "f() // => orb.Point{1")),
+      /unbalanced brackets/,
+    );
+  });
+});
+
+describe("buildProgram, Go", () => {
+  const ip = 'import "github.com/sanak/interior-point/go"';
+  const build = (...sources) =>
+    buildProgram({ path: "doc.md", language: "go", blocks: sources.map((s) => block("go", s)) });
+
+  it("checks a binding by its names, in order, and keeps every name used", () => {
+    const program = build(
+      `${ip}\nimport "github.com/paulmach/orb"\npoint, ok := interiorpoint.InteriorPoint(polygon) // => orb.Point{1, 5}, true`,
+    );
+    assert.ok(program.source.includes("func results("));
+    assert.ok(program.source.includes("func check("));
+    assert.ok(program.source.includes("_ = point"));
+    assert.ok(program.source.includes("_ = ok"));
+    assert.ok(program.source.includes('check("doc.md:3", results(point, ok), results(orb.Point{1, 5}, true))'));
+    assert.ok(program.source.includes('"reflect"'));
+    assert.equal(program.assertions, 1);
+  });
+
+  it("checks a call statement by its results", () => {
+    const program = build(`${ip}\ninteriorpoint.InteriorPoint(t) // => orb.Point{1.5, 3}, true`);
+    assert.ok(
+      program.source.includes(
+        'check("doc.md:2", results(interiorpoint.InteriorPoint(t)), results(orb.Point{1.5, 3}, true))',
+      ),
+    );
+  });
+
+  it("emits one marker per imported path and honours an alias", () => {
+    const program = build(
+      `import (\n\tip "github.com/sanak/interior-point/go"\n\t"github.com/paulmach/orb"\n\t"math"\n)\nvar x = 1`,
+    );
+    assert.ok(program.source.includes("var _ = ip.InteriorPoint"));
+    assert.ok(program.source.includes("var _ = orb.Point{}"));
+    assert.ok(program.source.includes("var _ = math.NaN"));
+    assert.ok(program.source.includes('ip "github.com/sanak/interior-point/go"'));
+  });
+
+  it("refuses an import of any other path", () => {
+    assert.match(
+      reason(() => build(`${ip}\nimport "net/http"`)),
+      /examples may not import "net\/http"/,
+    );
+  });
+
+  it("refuses a page whose examples never import the library", () => {
+    assert.match(
+      reason(() => build('import "math"\nx := math.NaN()')),
+      /would test nothing/,
+    );
+  });
+
+  it("refuses an import that carries a `// =>`", () => {
+    assert.match(
+      reason(() => build(`${ip} // => 1`)),
+      /an import cannot carry a `\/\/ =>`/,
+    );
+  });
+});
+
 describe("buildProgram, TypeScript", () => {
   const src = "file:///repo/js/src/index.ts";
   const build = (...sources) =>
@@ -336,18 +437,19 @@ describe("buildProgram, Rust", () => {
 });
 
 describe("parseArgs", () => {
-  it("runs both languages by default", () => {
+  it("runs every language by default", () => {
     assert.deepEqual(parseArgs([]), { only: null });
   });
 
   it("maps the CLI spelling to the language name", () => {
     assert.deepEqual(parseArgs(["--only=ts"]), { only: "typescript" });
     assert.deepEqual(parseArgs(["--only=rust"]), { only: "rust" });
+    assert.deepEqual(parseArgs(["--only=go"]), { only: "go" });
   });
 
   it("rejects an unknown flag rather than ignoring it", () => {
     assert.throws(() => parseArgs(["--all"]), /unknown argument: --all/);
-    assert.throws(() => parseArgs(["--only=go"]), /--only takes/);
+    assert.throws(() => parseArgs(["--only=x"]), /`--only` takes `ts`, `rust` or `go`/);
   });
 });
 
