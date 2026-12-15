@@ -42,6 +42,6 @@ their four verification outcomes: [Go API reference](https://sanak.github.io/int
 
 ## License
 
-[MIT](https://github.com/sanak/interior-point/blob/main/LICENSE)
+[MIT](./LICENSE)
 
-This module contains algorithms ported from JTS (EPL 2.0 / [EDL 1.0](https://github.com/sanak/interior-point/blob/main/LICENSE_EDLv1.txt)).
+This module contains algorithms ported from JTS (EPL 2.0 / [EDL 1.0](./LICENSE_EDLv1.txt)).
