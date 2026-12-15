@@ -1013,6 +1013,13 @@ func TestSkipsAnEmptyMemberOfAMultiPolygonWhenTakingTheCentroid(t *testing.T) {
 	}
 }
 
+func TestSkipsAnEmptyHoleWhenTakingTheCentroid(t *testing.T) {
+	code, out, _ := drive(args("-i", "POLYGON ((0 0, 10 0, 10 10, 0 10, 0 0), EMPTY, (2 2, 4 2, 4 4, 2 4, 2 2))", "-c"), "")
+	if code != 0 || out != "{\"type\":\"Point\",\"coordinates\":[5.083333333333333,5.083333333333333]}\n" {
+		t.Errorf("%d %q", code, out)
+	}
+}
+
 func TestTheLongSpellingIsTheSameFlag(t *testing.T) {
 	code, out, _ := drive(args("-i", triangle, "--centroid-first"), "")
 	if code != 0 || out != triangleCentroid {
