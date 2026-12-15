@@ -1,7 +1,7 @@
 # JTS Porting Rules
 
 Why these rules exist, and what they are. Most rules are cited by name from comments across
-`js/src`, `rs/core/src`, and `scripts/`; two — the strict-interior measurement and the
+`js/src`, `rs/core/src`, `go/`, and `scripts/`; two — the strict-interior measurement and the
 adapter file-placement rule — are recorded here for the evidence and the rule they state,
 without a comment naming them.
 
@@ -73,8 +73,14 @@ mechanical case conversion only: members and variables to `snake_case`, types to
 constants to `SCREAMING_SNAKE_CASE`. Clarifying renames are forbidden: `intersection` must not
 become `intersectionX`. Readability is served by porting the Javadoc, not by renaming.
 
-A ported symbol keeps its JTS name (subject to Rust's mechanical case conversion), full stop. No
-rewording for clarity, no shortening, no "more idiomatic" alternative. The reason is provenance,
+- **Go** takes the TypeScript identifier and upper-cases its first letter if and only if another
+  package uses it, since that is what exports a Go name (`GetCentroid` is called from the root
+  package, `getInteriorPoint` is not). Constants keep Java's spelling (`INTERIOR`, `CLOCKWISE`).
+  Constructors become `newX`, or `NewX` when exported (`newInteriorPointArea`,
+  `NewRayCrossingCounter`). File names follow Rust's (`interior_point_area.go`).
+
+A ported symbol keeps its JTS name (subject to Rust's and Go's mechanical case conversion), full
+stop. No rewording for clarity, no shortening, no "more idiomatic" alternative. The reason is provenance,
 not taste — a renamed symbol is a broken landing site for the next upstream diff, and the whole
 point of this document is to keep those landing sites mechanical to find.
 
@@ -84,8 +90,9 @@ point of this document is to keep those landing sites mechanical to find.
 base name, uniformly across all overloads of that name. Array types use the plural of the element
 type (`Coordinate[]` → `Coordinates`). **If the first parameter type does not uniquely identify the
 overload, append the PascalCase names of every parameter type in order** (the overload-suffix
-rule's extension, below). Constructors are outside this rule entirely: both emitters name them
-structurally (`constructor` in TypeScript, `new` in Rust) and never consult the derived name.
+rule's extension, below). Constructors are outside this rule entirely: every port names
+them structurally (`constructor` in TypeScript, `new` in Rust, `newX` in Go) and never consults the
+derived name.
 
 **The overload-suffix rule's extension, for overloads sharing a first parameter type.** The base
 rule was written against the five originally tracked files, where every overload set differs in
@@ -101,8 +108,8 @@ its first parameter type. `DD.java` breaks that assumption three times:
 | `DD#init(double,double)`         | `initDouble`              | **`init(double)`**         | `initDoubleDouble`         |
 
 Whether the short form is safe is decided from the **whole overload set**, not per member, so every
-member of a set agrees on the form. Constructors are excluded from the rule, since both languages
-name them structurally. Snake-case conversion splits a run of capitals from a following capitalised
+member of a set agrees on the form. Constructors are excluded from the rule, since every port
+names them structurally. Snake-case conversion splits a run of capitals from a following capitalised
 word (`isCCWCoordinates` → `is_ccw_coordinates`) but keeps a trailing acronym whole
 (`selfMultiplyDD` → `self_multiply_dd`).
 
@@ -155,21 +162,21 @@ still keep the JTS name for the same reason.
 
 Resulting names for the five originally tracked files:
 
-| JTS                                                                        | TypeScript                                                                        | Rust                                    |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------- |
-| `InteriorPointArea#intersectsHorizontalLine(Envelope,double)`              | `intersectsHorizontalLineEnvelope`                                                | `intersects_horizontal_line_envelope`   |
-| `InteriorPointArea#intersectsHorizontalLine(Coordinate,Coordinate,double)` | `intersectsHorizontalLineCoordinate`                                              | `intersects_horizontal_line_coordinate` |
-| `InteriorPointLine#addInterior(Geometry)`                                  | `addInteriorGeometry`                                                             | `add_interior_geometry`                 |
-| `InteriorPointLine#addInterior(Coordinate[])`                              | `addInteriorCoordinates`                                                          | `add_interior_coordinates`              |
-| `InteriorPointLine#addEndpoints(Geometry)`                                 | `addEndpointsGeometry`                                                            | `add_endpoints_geometry`                |
-| `InteriorPointLine#addEndpoints(Coordinate[])`                             | `addEndpointsCoordinates`                                                         | `add_endpoints_coordinates`             |
-| `InteriorPointPoint#add(Geometry)`                                         | `addGeometry`                                                                     | `add_geometry`                          |
-| `InteriorPointPoint#add(Coordinate)`                                       | `addCoordinate`                                                                   | `add_coordinate`                        |
-| `Centroid#add(Geometry)`                                                   | `addGeometry`                                                                     | `add_geometry`                          |
-| `Centroid#add(Polygon)`                                                    | `addPolygon`                                                                      | `add_polygon`                           |
-| `InteriorPointArea#getInteriorPoint(Geometry)` (static)                    | `interiorPointArea` + `@jts-deviate` (name collides with the other three modules) | `interior_point_area` + `@jts-deviate`  |
-| `InteriorPoint#getInteriorPoint(Geometry)` (static)                        | `interiorPoint` + `@jts-deviate`                                                  | `interior_point` + `@jts-deviate`       |
-| `Centroid#getCentroid(Geometry)` (static)                                  | `getCentroid`                                                                     | `get_centroid`                          |
+| JTS                                                                        | TypeScript                                                                        | Rust                                    | Go                                   |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------ |
+| `InteriorPointArea#intersectsHorizontalLine(Envelope,double)`              | `intersectsHorizontalLineEnvelope`                                                | `intersects_horizontal_line_envelope`   | `intersectsHorizontalLineEnvelope`   |
+| `InteriorPointArea#intersectsHorizontalLine(Coordinate,Coordinate,double)` | `intersectsHorizontalLineCoordinate`                                              | `intersects_horizontal_line_coordinate` | `intersectsHorizontalLineCoordinate` |
+| `InteriorPointLine#addInterior(Geometry)`                                  | `addInteriorGeometry`                                                             | `add_interior_geometry`                 | `addInteriorGeometry`                |
+| `InteriorPointLine#addInterior(Coordinate[])`                              | `addInteriorCoordinates`                                                          | `add_interior_coordinates`              | `addInteriorCoordinates`             |
+| `InteriorPointLine#addEndpoints(Geometry)`                                 | `addEndpointsGeometry`                                                            | `add_endpoints_geometry`                | `addEndpointsGeometry`               |
+| `InteriorPointLine#addEndpoints(Coordinate[])`                             | `addEndpointsCoordinates`                                                         | `add_endpoints_coordinates`             | `addEndpointsCoordinates`            |
+| `InteriorPointPoint#add(Geometry)`                                         | `addGeometry`                                                                     | `add_geometry`                          | `addGeometry`                        |
+| `InteriorPointPoint#add(Coordinate)`                                       | `addCoordinate`                                                                   | `add_coordinate`                        | `addCoordinate`                      |
+| `Centroid#add(Geometry)`                                                   | `addGeometry`                                                                     | `add_geometry`                          | `addGeometry`                        |
+| `Centroid#add(Polygon)`                                                    | `addPolygon`                                                                      | `add_polygon`                           | `addPolygon`                         |
+| `InteriorPointArea#getInteriorPoint(Geometry)` (static)                    | `interiorPointArea` + `@jts-deviate` (name collides with the other three modules) | `interior_point_area` + `@jts-deviate`  | `interiorPointArea` + `@jts-deviate` |
+| `InteriorPoint#getInteriorPoint(Geometry)` (static)                        | `interiorPoint` + `@jts-deviate`                                                  | `interior_point` + `@jts-deviate`       | `InteriorPoint` + `@jts-deviate`     |
+| `Centroid#getCentroid(Geometry)` (static)                                  | `getCentroid`                                                                     | `get_centroid`                          | `GetCentroid`                        |
 
 The overload-suffix rule's extension table (`DD#selfAdd`, `DD#selfMultiply`, `DD#init`) is
 reproduced under [the overload-suffix rule](#the-overload-suffix-rule) above, since it exists to
@@ -189,12 +196,16 @@ These departures are allowed:
   becomes `///`, both on Java's line breaks, and an in-body `/**` becomes `/*`. Javadoc markup
   (`@param`, `{@link}`, HTML) stays as Java wrote it in both ports; a line rustdoc would read as
   Markdown, such as one starting with `- `, gets a backslash escape.
+- **Go** doc comments are `//` comments by convention. A Javadoc becomes a `//` doc comment on
+  Java's line breaks, without the `*` gutter; an in-body `/* */` or `//` comment stays as Java wrote it.
+  gofmt rewrites an indented Javadoc continuation line as `//<tab>…` set off by blank `//` lines
+  (see `go/internal/algorithm/cg_algorithms_dd.go`), and that is accepted.
 - **Public surface.** The docs of the public functions listed in `AGENTS.md` are written for the
   port's users, so they may differ from the Javadoc.
-- **`null` and `@param`.** Rust has no null, so Java's `null` reads `None` there. A `@param` names
-  the port's parameter, so it follows the port's spelling (`scan_y` for Java's `scanY`). Nothing else
-  is renamed: identifiers and type names in the text stay as Java wrote them (`segDX`, `Coordinate`),
-  even where the port spells them differently.
+- **`null` and `@param`.** Rust has no null, so Java's `null` reads `None` there; in Go it reads
+  `nil`. A `@param` names the port's parameter, so it follows the port's spelling (`scan_y` for
+  Java's `scanY`). Nothing else is renamed: identifiers and type names in the text stay as Java
+  wrote them (`segDX`, `Coordinate`), even where the port spells them differently.
 - **Unported content.** A sentence, list item, `@see` or `@throws` about behaviour or classes the
   port does not have may be dropped, and so may `@author`, `@version` and commented-out Java code.
 
@@ -205,21 +216,21 @@ never inside the JTS text.
 
 ## The structure rule
 
-JTS inner classes become TypeScript `class` and Rust `struct` + `impl`, with methods in 1:1
-correspondence. For the tracked files, both forms are idiomatic in both languages, so faithfulness
-costs nothing: a Rust struct field access through `&mut self` compiles to the same code as passing
+JTS inner classes become TypeScript `class`, Rust `struct` + `impl` and a Go `struct` with
+methods, in 1:1 correspondence. For the tracked files, each form is idiomatic in its language, so
+faithfulness costs nothing: a Rust struct field access through `&mut self` compiles to the same code as passing
 a `&mut f64` parameter, and a TypeScript class instance replaces per-call closure allocation.
 
-| JTS symbol                                               | TypeScript                                 | Rust                                          |
-| -------------------------------------------------------- | ------------------------------------------ | --------------------------------------------- |
-| `InteriorPointArea` (fields `interiorPoint`, `maxWidth`) | `class InteriorPointArea`                  | `struct InteriorPointArea`                    |
-| `InteriorPointArea.InteriorPointPolygon`                 | `class InteriorPointPolygon`               | `struct InteriorPointPolygon<'a>`             |
-| `InteriorPointArea.ScanLineYOrdinateFinder`              | `class ScanLineYOrdinateFinder`            | `struct ScanLineYOrdinateFinder<'a>`          |
-| `InteriorPointArea#avg`                                  | `avg`                                      | `avg`                                         |
-| `InteriorPoint.DimensionNonEmptyFilter`                  | `dimensionNonEmptyFilter` + `@jts-deviate` | `dimension_non_empty_filter` + `@jts-deviate` |
-| `InteriorPointLine`                                      | `class InteriorPointLine`                  | `struct InteriorPointLine`                    |
-| `InteriorPointPoint`                                     | `class InteriorPointPoint`                 | `struct InteriorPointPoint`                   |
-| `Centroid`                                               | `class Centroid` (`algorithm/Centroid.ts`) | `struct Centroid` (`algorithm/centroid.rs`)   |
+| JTS symbol                                               | TypeScript                                 | Rust                                          | Go                                               |
+| -------------------------------------------------------- | ------------------------------------------ | --------------------------------------------- | ------------------------------------------------ |
+| `InteriorPointArea` (fields `interiorPoint`, `maxWidth`) | `class InteriorPointArea`                  | `struct InteriorPointArea`                    | `type InteriorPointArea struct`                  |
+| `InteriorPointArea.InteriorPointPolygon`                 | `class InteriorPointPolygon`               | `struct InteriorPointPolygon<'a>`             | `type InteriorPointPolygon struct`               |
+| `InteriorPointArea.ScanLineYOrdinateFinder`              | `class ScanLineYOrdinateFinder`            | `struct ScanLineYOrdinateFinder<'a>`          | `type ScanLineYOrdinateFinder struct`            |
+| `InteriorPointArea#avg`                                  | `avg`                                      | `avg`                                         | `avg`                                            |
+| `InteriorPoint.DimensionNonEmptyFilter`                  | `dimensionNonEmptyFilter` + `@jts-deviate` | `dimension_non_empty_filter` + `@jts-deviate` | `dimensionNonEmptyFilter` + `@jts-deviate`       |
+| `InteriorPointLine`                                      | `class InteriorPointLine`                  | `struct InteriorPointLine`                    | `type InteriorPointLine struct`                  |
+| `InteriorPointPoint`                                     | `class InteriorPointPoint`                 | `struct InteriorPointPoint`                   | `type InteriorPointPoint struct`                 |
+| `Centroid`                                               | `class Centroid` (`algorithm/Centroid.ts`) | `struct Centroid` (`algorithm/centroid.rs`)   | `type Centroid struct` (`algorithm/centroid.go`) |
 
 `DimensionNonEmptyFilter` implements `GeometryFilter`, driven by `Geometry.apply()`. That interface
 is not part of the adapted geometry model, so it becomes a recursive traversal function with
@@ -261,10 +272,11 @@ caller); Rust needs no equivalent function, because `geo_types::Coord` already d
 where the ecosystem already provides the concept as a named type, borrow that name; where the
 adapter must define the type itself, use the JTS name.
 
-| Language   | Coordinate                   | Envelope                   | Result                    |
-| ---------- | ---------------------------- | -------------------------- | ------------------------- |
-| TypeScript | `Coordinate` (defined by us) | `Envelope` (defined by us) | uniformly JTS-named       |
-| Rust       | `Coord<f64>` (geo-types)     | `Rect<f64>` (geo-types)    | uniformly geo-types-named |
+| Language   | Coordinate                   | Envelope                                                          | Result                    |
+| ---------- | ---------------------------- | ----------------------------------------------------------------- | ------------------------- |
+| TypeScript | `Coordinate` (defined by us) | `Envelope` (defined by us)                                        | uniformly JTS-named       |
+| Rust       | `Coord<f64>` (geo-types)     | `Rect<f64>` (geo-types)                                           | uniformly geo-types-named |
+| Go         | `orb.Point` (orb)            | `adapter.Envelope` (defined by us, as `orb.Bound` cannot be null) | mixed by necessity        |
 
 TypeScript must define `Envelope` regardless — GeoJSON has no named record for it (a `bbox` is a
 positional `number[]`) — so the adapter is already authoring its own types, and `Coordinate` costs
@@ -275,8 +287,9 @@ over a type geo-types already names canonically, and `Coord<f64>` is in the publ
 Aliasing it would buy internal consistency at the cost of external familiarity — the same trade
 this section already resolves in geo-types' favour for `Envelope` → `Rect<f64>`.
 
-The asymmetry is therefore **between** languages, never **within** one; each side is internally
-consistent, and the table above is the bridge.
+The asymmetry is therefore **between** languages, and within one only where the rule forces it: Go
+borrows orb's name for the coordinate but must define `Envelope` itself, because `orb.Bound` has no
+null state. The table above is the bridge.
 
 `Coordinate` and `Position` are the same type, so `tsc` cannot detect a module that keeps importing
 `Position`. The rule is enforced by lint instead:
@@ -305,11 +318,13 @@ unenforceable and would decay silently.
 Adapters are collected per language rather than scattered through the algorithm modules, so the
 boundary stays visible.
 
-| Language   | File                              | Contents                                                                                                                                                                                                                                                                                                                          |
-| ---------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | `js/src/GeometryAdapter.ts`       | `Coordinate` and `Envelope` types, `envelopeInternal`, `envelopeInternalGeometry`, `envelopeIntersectsCoordinate`, `isGeometryEmpty`, `dimension`, `distance`                                                                                                                                                                     |
-| TypeScript | `js/src/Assert.ts`                | `assertTrue` (throws, mirroring `AssertionFailedException`)                                                                                                                                                                                                                                                                       |
-| Rust       | `rs/core/src/geometry_adapter.rs` | `envelope_internal`, `is_geometry_empty`, `dimension`, `distance` unconditionally; `envelope_internal_geometry` and `envelope_intersects_coordinate` are `#[cfg(test)]`, reachable only from the point-in-polygon locator stack. `Envelope` maps to `geo_types::Rect<f64>` and `assertTrue` to `assert!`, so neither needs a shim |
+| Language   | File                                      | Contents                                                                                                                                                                                                                                                                                                                          |
+| ---------- | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | `js/src/GeometryAdapter.ts`               | `Coordinate` and `Envelope` types, `envelopeInternal`, `envelopeInternalGeometry`, `envelopeIntersectsCoordinate`, `isGeometryEmpty`, `dimension`, `distance`                                                                                                                                                                     |
+| TypeScript | `js/src/Assert.ts`                        | `assertTrue` (throws, mirroring `AssertionFailedException`)                                                                                                                                                                                                                                                                       |
+| Rust       | `rs/core/src/geometry_adapter.rs`         | `envelope_internal`, `is_geometry_empty`, `dimension`, `distance` unconditionally; `envelope_internal_geometry` and `envelope_intersects_coordinate` are `#[cfg(test)]`, reachable only from the point-in-polygon locator stack. `Envelope` maps to `geo_types::Rect<f64>` and `assertTrue` to `assert!`, so neither needs a shim |
+| Go         | `go/internal/adapter/geometry_adapter.go` | `Envelope` type and `NullEnvelope`, `Normalize`, `EnvelopeInternal`, `EnvelopeInternalGeometry`, `EnvelopeIntersectsCoordinate`, `IsGeometryEmpty`, `Dimension`, `CoordinatesAtDimension`, `Distance`                                                                                                                             |
+| Go         | `go/internal/adapter/assert.go`           | `AssertTrue` (panics, mirroring `AssertionFailedException`)                                                                                                                                                                                                                                                                       |
 
 Algorithm modules import from these files; nothing else is allowed to define geometry-model
 helpers.
@@ -318,22 +333,31 @@ helpers.
 `interiorPoint` without importing `Position` from `geojson`. Because it is a structural alias, this
 is a purely additive change to the public API, not a breaking one.
 
+## Floating-point contraction (Go)
+
+The Go specification lets a compiler fuse `x*y + z` into one fused multiply-add, and the arm64
+backend does. A fused result skips the rounding of the product, so it can differ in the last bit
+from TypeScript and Rust, which never fuse. Every product that feeds an addition or a subtraction is
+therefore wrapped as `float64(x*y)`: the specification says an explicit conversion rounds to the
+target type and so prevents the fusion. `go/internal/math/dd.go` is the densest example.
+
 ## Test porting
 
 Test methods carry anchors too, so anchor coverage extends to tests
 (`/** @jts InteriorPointTest#testPolygonZeroArea */`), and the XML parsers
-(`js/test/utils/XmlTestParser.ts`, `rs/core/tests/utils/xml_test_parser.rs`) gained a branch for
+(`js/test/utils/XmlTestParser.ts`, `rs/core/tests/utils/xml_test_parser.rs`,
+`go/test/utils/xml_test_parser.go`) gained a branch for
 the `getCentroid` op alongside the pre-existing `getInteriorPoint` one.
 
-| JTS test asset                                  | Size                                                                  | Treatment                                                                                                                                       |
-| ----------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `testxml/general/TestInteriorPoint.xml`         | 24 cases                                                              | Vendored, moved under `upstream/jts/resources/`                                                                                                 |
-| `testxml/general/TestCentroid.xml`              | 38 cases                                                              | Vendored; drives the `Centroid` tests                                                                                                           |
-| `core/.../testdata/world.wkt`                   | 244 geometries                                                        | Vendored, moved under `upstream/jts/resources/`                                                                                                 |
-| `algorithm/InteriorPointTest.java`              | 3 test methods                                                        | Mirrored in both languages, anchored                                                                                                            |
-| `algorithm/CentroidTest.java`                   | 2 ported members (`testCentroidMultiPolygon`, `areaWeightedCentroid`) | Ported to both languages                                                                                                                        |
-| `perf/algorithm/InteriorPointAreaPerfTest.java` | —                                                                     | **Not vendored.** Ported as benches (tinybench / criterion stand in for the timing loop); recorded as `@jts-adapter`                            |
-| `test/jts/GeometryTestCase.java`                | 474 lines                                                             | **Not ported.** JUnit-bound test infrastructure; node:test / cargo test plus the existing XML parsers fill the role. Recorded as `@jts-adapter` |
+| JTS test asset                                  | Size                                                                  | Treatment                                                                                                                                                 |
+| ----------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `testxml/general/TestInteriorPoint.xml`         | 24 cases                                                              | Vendored, moved under `upstream/jts/resources/`                                                                                                           |
+| `testxml/general/TestCentroid.xml`              | 38 cases                                                              | Vendored; drives the `Centroid` tests                                                                                                                     |
+| `core/.../testdata/world.wkt`                   | 244 geometries                                                        | Vendored, moved under `upstream/jts/resources/`                                                                                                           |
+| `algorithm/InteriorPointTest.java`              | 3 test methods                                                        | Mirrored in all three languages, anchored                                                                                                                 |
+| `algorithm/CentroidTest.java`                   | 2 ported members (`testCentroidMultiPolygon`, `areaWeightedCentroid`) | Ported to all three languages                                                                                                                             |
+| `perf/algorithm/InteriorPointAreaPerfTest.java` | —                                                                     | **Not vendored.** Ported as benches (tinybench / criterion / `testing.B` stand in for the timing loop); recorded as `@jts-adapter`                        |
+| `test/jts/GeometryTestCase.java`                | 474 lines                                                             | **Not ported.** JUnit-bound test infrastructure; node:test / cargo test / go test plus the existing XML parsers fill the role. Recorded as `@jts-adapter` |
 
 ### The exact-comparison rule
 
@@ -347,7 +371,7 @@ against the JTS-derived expected value:
 | Case-count comment            | "23 cases"           | "24 cases"        | The parser yields 24 (measured); the TypeScript comment was stale                                                                                                                                                                                         |
 
 The rule this section is named for is the first row: exact comparison, not tolerance, is the
-default for JTS-derived fixtures in both languages. A tolerance is a deliberate, recorded exception,
+default for JTS-derived fixtures in every port. A tolerance is a deliberate, recorded exception,
 never the baseline.
 
 ### The internal-type test-placement rule
@@ -365,6 +389,10 @@ locator stack it asserts containment through is `pub(crate)` (see `architecture.
 Supporting ports section), so `rs/core/tests/` cannot reach it either. It lives instead at
 `rs/core/src/test/algorithm/interior_point_world_test.rs` as a `#[cfg(test)] mod`, recorded
 with `@jts-deviate`.
+
+Go needs neither departure. `go/test/` is inside the module, so it may import `go/internal/`, and
+`go/test/algorithm/centroid_test.go` and `go/test/algorithm/interior_point_world_test.go` sit where
+the JTS layout puts them.
 
 ## Behaviour changes
 

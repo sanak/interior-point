@@ -228,7 +228,7 @@ describe("locate", () => {
     assert.match(out, /findBestMidpoint/);
   });
 
-  it("names the ported counterpart in both languages", async () => {
+  it("names the ported counterpart in every language", async () => {
     // Before the retrofit this reported "no ported counterpart"; findBestMidpoint
     // now has an anchored landing site in each language, which is the whole point
     // of `locate`.
@@ -236,6 +236,7 @@ describe("locate", () => {
     assert.ok(!/no ported counterpart/.test(out), out);
     assert.match(out, /js\/src\/algorithm\/InteriorPointArea\.ts:\d+/);
     assert.match(out, /rs\/core\/src\/algorithm\/interior_point_area\.rs:\d+/);
+    assert.match(out, /go\/internal\/algorithm\/interior_point_area\.go:\d+/);
   });
 
   it("exits 1 when the line falls outside every member", async () => {

@@ -20,7 +20,7 @@ upstream's default branch.
 
 1. `node scripts/jts-sync.mjs pull --ref <tag|sha>`
 2. `git diff upstream/` — this diff is the work order.
-3. Apply each hunk to the anchored counterpart in `js/src` and `rs/core/src`;
+3. Apply each hunk to the anchored counterpart in `js/src`, `rs/core/src` and `go/`;
    `locate` finds it from a Java line.
 4. `pnpm test && pnpm bench`
 5. `node scripts/jts-sync.mjs anchors`
@@ -53,5 +53,5 @@ an `@jts` anchor must name a vendored file. Today that is `CentroidTest`, `Inter
 `AbstractPointInRingTest`, `RayCrossingCounterTest` and `SimplePointInAreaLocatorTest`.
 
 A JTS test class with no ported counterpart is not vendored. `GeometryTestCase` (replaced by
-`node:test` and the XML parsers) and `InteriorPointAreaPerfTest` (replaced by tinybench and
-criterion) are referenced through `@jts-adapter` instead.
+`node:test`, `cargo test`, Go's `testing` and the XML parsers) and `InteriorPointAreaPerfTest`
+(replaced by tinybench, criterion and `testing.B`) are referenced through `@jts-adapter` instead.
