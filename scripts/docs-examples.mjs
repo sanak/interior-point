@@ -122,9 +122,9 @@ export function extractBlocks(markdown) {
 
 /**
  * Splits a line into the code before any `//` and the comment after it, skipping over
- * double-quoted strings so a `//` inside one is not mistaken for a comment. Both
- * languages agree on this much of their lexical grammar; nothing in the examples needs
- * more (no block comments, no raw strings, no char literals).
+ * double-quoted strings so a `//` inside one is not mistaken for a comment. TypeScript,
+ * Rust and Go agree on this much of their lexical grammar; nothing in the examples needs
+ * more (no block comments, no raw or backquote strings, no char or rune literals).
  */
 export function splitComment(text) {
   let inString = false;
@@ -169,7 +169,7 @@ function expectationOf(comment) {
 /**
  * Rejects an expectation that is not a single expression. A comma outside every bracket
  * is the signal: `[1, 5]`'s comma is nested, while `[1, 5], because the centroid is on an
- * edge` has one at the top level, where neither language accepts it. Explanations belong
+ * edge` has one at the top level, where TypeScript and Rust do not accept it (Go is exempt). Explanations belong
  * in the prose around the block or in an ordinary comment on its own line.
  */
 function checkExpectation(value, location, language) {
@@ -604,6 +604,7 @@ function runGo(programs, root, io) {
   try {
     const goMod = readFileSync(join(root, "go", "go.mod"), "utf8").split("\n");
     const goLine = goMod.find((line) => /^go\s/.test(line));
+    if (goLine === undefined) fail("go/go.mod", "no `go` line");
     const requires = [];
     let inBlock = false;
     for (const line of goMod) {
@@ -625,7 +626,7 @@ function runGo(programs, root, io) {
         ...requires,
         "",
         `require ${GO_LIBRARY} v0.0.0`,
-        `replace ${GO_LIBRARY} => ${join(root, "go")}`,
+        `replace ${GO_LIBRARY} => ${JSON.stringify(join(root, "go"))}`,
         "",
       ].join("\n"),
     );

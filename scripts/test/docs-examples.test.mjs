@@ -35,7 +35,7 @@ function reason(fn) {
 }
 
 describe("extractBlocks", () => {
-  it("keeps only the two languages it runs", () => {
+  it("keeps only the languages it runs", () => {
     const blocks = extractBlocks(
       ["```bash", "npm i", "```", "```typescript", "const a = 1;", "```", "```toml", "x = 1", "```"].join("\n"),
     );
