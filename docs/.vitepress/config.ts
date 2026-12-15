@@ -2,7 +2,7 @@ import { defineConfig } from "vitepress";
 
 export default defineConfig({
   title: "Interior Point",
-  description: "JTS InteriorPoint algorithm ported to TypeScript and Rust",
+  description: "JTS InteriorPoint algorithm ported to TypeScript, Rust and Go",
   base: "/interior-point/",
   srcDir: "./site",
   head: [
@@ -12,7 +12,7 @@ export default defineConfig({
       "meta",
       {
         property: "og:description",
-        content: "JTS InteriorPoint algorithm ported to TypeScript and Rust",
+        content: "JTS InteriorPoint algorithm ported to TypeScript, Rust and Go",
       },
     ],
     [
@@ -35,7 +35,7 @@ export default defineConfig({
       "meta",
       {
         name: "twitter:description",
-        content: "JTS InteriorPoint algorithm ported to TypeScript and Rust",
+        content: "JTS InteriorPoint algorithm ported to TypeScript, Rust and Go",
       },
     ],
     [
@@ -56,6 +56,7 @@ export default defineConfig({
         items: [
           { text: "TypeScript", link: "/api/typescript" },
           { text: "Rust", link: "/api/rust" },
+          { text: "Go", link: "/api/go" },
         ],
       },
       {
@@ -64,8 +65,10 @@ export default defineConfig({
           { text: "npm", link: "https://www.npmjs.com/package/interior-point" },
           { text: "crates.io", link: "https://crates.io/crates/interior-point" },
           { text: "docs.rs", link: "https://docs.rs/interior-point" },
+          { text: "pkg.go.dev", link: "https://pkg.go.dev/github.com/sanak/interior-point/go" },
           { text: "CHANGELOG (TypeScript)", link: "https://github.com/sanak/interior-point/blob/main/js/CHANGELOG.md" },
           { text: "CHANGELOG (Rust)", link: "https://github.com/sanak/interior-point/blob/main/rs/CHANGELOG.md" },
+          { text: "CHANGELOG (Go)", link: "https://github.com/sanak/interior-point/blob/main/go/CHANGELOG.md" },
           {
             text: "Talks",
             items: [
@@ -87,6 +90,7 @@ export default defineConfig({
         items: [
           { text: "TypeScript", link: "/api/typescript" },
           { text: "Rust", link: "/api/rust" },
+          { text: "Go", link: "/api/go" },
         ],
       },
     ],

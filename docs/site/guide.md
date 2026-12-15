@@ -4,7 +4,7 @@ layout: doc
 
 # Getting Started
 
-Interior Point computes a representative point guaranteed to lie inside a geometry. It is a faithful port of the [JTS (Java Topology Suite)](https://github.com/locationtech/jts) InteriorPoint algorithm, available as both a TypeScript library and a Rust crate.
+Interior Point computes a representative point guaranteed to lie inside a geometry. It is a faithful port of the [JTS (Java Topology Suite)](https://github.com/locationtech/jts) InteriorPoint algorithm, available as a TypeScript library, a Rust crate and a Go module.
 
 ## Installation
 
@@ -17,6 +17,10 @@ npm install interior-point
 ```sh [Rust]
 cargo add interior-point
 cargo add geo-types
+```
+
+```sh [Go]
+go get github.com/sanak/interior-point/go
 ```
 
 :::
@@ -42,6 +46,8 @@ geo-types = "0.7"
 ```
 
 :::
+
+`go get` records the exact version it resolved in `go.mod`, so the Go module needs no separate pin.
 
 ## Usage
 
@@ -93,6 +99,17 @@ let result = interior_point(&geometry);
 // => Some(Coord { x: 1.0, y: 5.0 })
 ```
 
+```go [Go]
+import (
+	"github.com/paulmach/orb"
+	interiorpoint "github.com/sanak/interior-point/go"
+)
+
+polygon := orb.Polygon{{{0, 0}, {6, 0}, {6, 2}, {2, 2}, {2, 8}, {0, 8}, {0, 0}}}
+
+point, ok := interiorpoint.InteriorPoint(polygon) // => orb.Point{1, 5}, true
+```
+
 :::
 
 ### Verify the result
@@ -114,9 +131,17 @@ use interior_point::{verify_interior_point, Verification};
 assert_eq!(verify_interior_point(result, Some(&geometry)), Verification::Interior);
 ```
 
+```go [Go]
+var pp *orb.Point
+if ok {
+	pp = &point
+}
+interiorpoint.VerifyInteriorPoint(pp, polygon) // => interiorpoint.Interior
+```
+
 :::
 
-This verifies the library's own output. It is not an OGC geometry validity check: an invalid geometry can still yield a point that verifies. See the API reference ([TypeScript](/api/typescript) | [Rust](/api/rust)) for the four outcomes it distinguishes, and the [CLI page](/cli) for the same check as a flag.
+This verifies the library's own output. It is not an OGC geometry validity check: an invalid geometry can still yield a point that verifies. See the API reference ([TypeScript](/api/typescript) | [Rust](/api/rust) | [Go](/api/go)) for the four outcomes it distinguishes, and the [CLI page](/cli) for the same check as a flag.
 
 ### Prefer the centroid
 
@@ -138,6 +163,11 @@ use interior_point::centroid_first_interior_point;
 // This polygon's centroid (2, 3) sits exactly on an edge, so it is rejected.
 let point = centroid_first_interior_point(&geometry);
 // => Some(Coord { x: 1.0, y: 5.0 })
+```
+
+```go [Go]
+// This polygon's centroid {2, 3} sits exactly on an edge, so it is rejected.
+centroid, ok := interiorpoint.CentroidFirstInteriorPoint(polygon) // => orb.Point{1, 5}, true
 ```
 
 :::
