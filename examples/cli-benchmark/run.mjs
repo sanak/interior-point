@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Times the three interior-point CLIs — this port's npm package, this port's crate, and JTS's own
+// Times the four interior-point CLIs — this port's npm package, crate and Go module, and JTS's own
 // jtsop — over one GeoJSON file, and reports both the wall clock of the whole process and what is
 // left of it once the process's fixed startup cost is taken out.
 //
 // Uses nothing beyond node builtins, for the same reason `scripts/` does: the only thing it needs
-// to be installed is the three commands it measures.
+// to be installed is the four commands it measures.
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -56,7 +56,7 @@ function computePhaseMillis(tool, input) {
  * The tools, in the order the report lists them. `command` returns argv for one run over `input`
  * writing to `output`; `countPoints` reads that output back so a run that produced the wrong number
  * of points cannot be reported as a fast one. `internalMillis` is each tool's own report of the
- * operation alone — the one figure the three measure identically.
+ * operation alone — the one figure the four measure identically.
  */
 function toolsFor(options) {
   const tools = [
@@ -96,6 +96,24 @@ function toolsFor(options) {
         return computePhaseMillis(this, input);
       },
     },
+    {
+      id: "go",
+      label: "interior-point (Go)",
+      binary: join(REPO, "go", "interior-point"),
+      missing: "run `go build ./cmd/interior-point` from `go/`",
+      command(input, output) {
+        return [this.binary, ["-i", input, "-o", output]];
+      },
+      quiet(input) {
+        return [this.binary, ["-i", input, "-q"]];
+      },
+      countPoints(text) {
+        return JSON.parse(text).features.length;
+      },
+      internalMillis(input) {
+        return computePhaseMillis(this, input);
+      },
+    },
   ];
 
   if (options.jtsJar) {
@@ -120,7 +138,7 @@ function toolsFor(options) {
         return text.split("\n").filter((line) => line.trim() !== "").length;
       },
       // jtsop counts the operation alone — no parsing, no serialisation, no JVM startup — which is
-      // the span the other two report as their `compute` phase.
+      // the span the other three report as their `compute` phase.
       internalMillis(input) {
         const result = spawnSync(
           "java",
