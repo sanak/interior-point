@@ -470,10 +470,13 @@ describe("collectPrograms, against this repository", () => {
     assert.deepEqual(
       programs.map((p) => `${p.path} [${p.language}]`),
       [
+        "docs/site/api/go.md [go]",
         "docs/site/api/rust.md [rust]",
         "docs/site/api/typescript.md [typescript]",
         "docs/site/guide.md [typescript]",
         "docs/site/guide.md [rust]",
+        "docs/site/guide.md [go]",
+        "go/README.md [go]",
         "js/README.md [typescript]",
       ],
     );
