@@ -75,8 +75,9 @@ problem with `orb.Bound`, so `adapter.Envelope` wraps one with an `IsNull` flag,
 `adapter.Normalize` reshapes a Go input before any algorithm sees it: an `orb.Ring` becomes a
 one-ring `orb.Polygon`, an `orb.Bound` its `ToPolygon()`, and an open non-empty polygon ring is
 closed, as geo-types' `Polygon::new` does for Rust; orb never closes rings. It copies only what it
-changes and never mutates the caller's slices. It runs only at the three public entry points, so the
-code under `go/internal/` sees closed rings and no `orb.Ring` or `orb.Bound` geometry.
+changes and never mutates the caller's slices. In the library it runs only at the three public entry
+points, so the code under `go/internal/` sees closed rings and no `orb.Ring` or `orb.Bound`
+geometry; the tests' `go/test/utils.ReadWKT` calls it too.
 
 `coordinatesAtDimension` feeds the vertex comparison in `verifyInteriorPoint`. `Coord<f64>` and
 `orb.Point` have no Z, so Rust and Go compare x and y only, while TypeScript compares the whole

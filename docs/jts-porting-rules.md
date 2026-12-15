@@ -73,9 +73,11 @@ mechanical case conversion only: members and variables to `snake_case`, types to
 constants to `SCREAMING_SNAKE_CASE`. Clarifying renames are forbidden: `intersection` must not
 become `intersectionX`. Readability is served by porting the Javadoc, not by renaming.
 
-- **Go** takes the TypeScript identifier and upper-cases its first letter if and only if another
-  package uses it, since that is what exports a Go name (`GetCentroid` is called from the root
-  package, `getInteriorPoint` is not). Constants keep Java's spelling (`INTERIOR`, `CLOCKWISE`).
+- **Go** takes the TypeScript identifier. A lower-case one (a member or function) gets an
+  upper-case first letter if and only if another package uses it, since that is what exports a Go
+  name (`GetCentroid` is called from the root package, `getInteriorPoint` is not). Type names keep
+  their PascalCase and constants Java's spelling (`InteriorPointArea`, `INTERIOR`,
+  `DP_SAFE_EPSILON`), so those are exported whether or not another package uses them.
   Constructors become `newX`, or `NewX` when exported (`newInteriorPointArea`,
   `NewRayCrossingCounter`). File names follow Rust's (`interior_point_area.go`).
 
@@ -147,7 +149,7 @@ Rejected regardless, for three reasons:
 
 **Static factory vs instance getter.** A static method sharing a name with an instance method maps
 to a module-level function; the instance method maps to a method of the same name. Neither collides
-in TypeScript or Rust, so both keep the JTS name — except where the module-level name would collide
+in TypeScript, Rust or Go, so both keep the JTS name — except where the module-level name would collide
 across modules, in which case it is qualified by the class name and recorded with `@jts-deviate`.
 
 The rule was originally worded narrower, as "a JTS `static getX(Geometry)` **factory**" — a method
@@ -194,7 +196,7 @@ These departures are allowed:
 - **Language limits.** Rust has no block Javadoc convention and treats `/**` inside a function body
   as a misplaced doc comment. A class's Javadoc becomes the module's `//!` doc and a member's
   becomes `///`, both on Java's line breaks, and an in-body `/**` becomes `/*`. Javadoc markup
-  (`@param`, `{@link}`, HTML) stays as Java wrote it in both ports; a line rustdoc would read as
+  (`@param`, `{@link}`, HTML) stays as Java wrote it in every port; a line rustdoc would read as
   Markdown, such as one starting with `- `, gets a backslash escape.
 - **Go** doc comments are `//` comments by convention. A Javadoc becomes a `//` doc comment on
   Java's line breaks, without the `*` gutter; an in-body `/* */` or `//` comment stays as Java wrote it.
@@ -257,18 +259,20 @@ Two further JTS members are not in that table because they are not a type-for-ty
 substitution, but they are still adapters, and the rule is why: `CoordinateSequence` and
 `Coordinate.equals2D()`.
 
-`CoordinateSequence` is an adapter rather than a ported type because neither port has a sequence
+`CoordinateSequence` is an adapter rather than a ported type because no port has a sequence
 abstraction: `Orientation.isCCW(Coordinate[])` wraps its argument in a `CoordinateArraySequence`
 before delegating, so in the ports that wrap is a no-op and both overloads take the same coordinate
 array. Both landing sites are kept anyway, so an upstream change to either is still a single
 anchored site.
 
-`Coordinate.equals2D()` has no equivalent in either target geometry model. TypeScript defines
-`equals2D` locally (in `algorithm/Orientation.ts`, tagged `@jts-adapter`, since it is that module's only
-caller); Rust needs no equivalent function, because `geo_types::Coord` already derives
-`PartialEq`, so `==` on two `Coord<f64>` values is the same exact-coordinate comparison.
+`Coordinate.equals2D()` has no equivalent in any target geometry model. TypeScript defines
+`equals2D` locally (in `algorithm/Orientation.ts`, tagged `@jts-adapter`, since it is that module's
+only caller); Rust needs no equivalent function, because `geo_types::Coord` already derives
+`PartialEq`, so `==` on two `Coord<f64>` values is the same exact-coordinate comparison. Go needs
+none either: `orb.Point` is a `[2]float64` array, so `==` compares both ordinates exactly
+(`go/internal/algorithm/orientation.go`).
 
-**Adapter type names follow the host ecosystem, so the two languages differ by design.** The rule:
+**Adapter type names follow the host ecosystem, so the languages differ by design.** The rule:
 where the ecosystem already provides the concept as a named type, borrow that name; where the
 adapter must define the type itself, use the JTS name.
 
@@ -335,8 +339,8 @@ is a purely additive change to the public API, not a breaking one.
 
 ## Floating-point contraction (Go)
 
-The Go specification lets a compiler fuse `x*y + z` into one fused multiply-add, and the arm64
-backend does. A fused result skips the rounding of the product, so it can differ in the last bit
+The Go specification lets a compiler fuse `x*y + z` into one fused multiply-add, and arm64 has an
+FMA instruction it may use for that. A fused result skips the rounding of the product, so it can differ in the last bit
 from TypeScript and Rust, which never fuse. Every product that feeds an addition or a subtraction is
 therefore wrapped as `float64(x*y)`: the specification says an explicit conversion rounds to the
 target type and so prevents the fusion. `go/internal/math/dd.go` is the densest example.
@@ -376,7 +380,7 @@ never the baseline.
 
 ### The internal-type test-placement rule
 
-`Centroid` stays internal — it is not exported from either language's public entry point. In
+`Centroid` stays internal — it is not exported from any port's public entry point. In
 TypeScript, tests already import from `../src/*` directly, so nothing extra is needed. In Rust,
 `tests/` is an external crate and cannot see a crate-internal type, so the `TestCentroid.xml`-driven
 test lives in its own `#[cfg(test)] mod` file, `rs/core/src/test/algorithm/centroid_test.rs`, rather
